@@ -1,5 +1,5 @@
 /*  u'nSP interpreter unit tests: one test per opcode family, expected values derived
- *  from MAME's semantics (src/devices/cpu/unsp/*.cpp, commit d2cacf08).
+ *  from MAME's semantics (src/devices/cpu/unsp/unsp*.cpp, commit d2cacf08).
  *  Part of VitaPlugTV, GPL-3.0-or-later.
  */
 #include "unsp.h"
@@ -21,7 +21,7 @@ enum { SP = 0, R1, R2, R3, R4, BP, SR, PC };
 /* encoders (same as tools/unsp_asm/unsp_asm.py) */
 static uint16_t alu_imm6(int op0, int ra, int v) { return (uint16_t)((op0 << 12) | (ra << 9) | (1 << 6) | v); }
 static uint16_t alu_imm16(int op0, int ra) { return (uint16_t)((op0 << 12) | (ra << 9) | (4 << 6) | (1 << 3) | ra); }
-static uint16_t alu_reg(int op0, int ra, int rb) { return (uint16_t)((op0 << 12) | (ra << 9) | (4 << 6) | rb); }
+static inline uint16_t alu_reg(int op0, int ra, int rb) { return (uint16_t)((op0 << 12) | (ra << 9) | (4 << 6) | rb); }
 static uint16_t alu_ind(int op0, int ra, int ds, int mode, int rb) { return (uint16_t)((op0 << 12) | (ra << 9) | (3 << 6) | (((ds << 2) | mode) << 3) | rb); }
 static uint16_t alu_shift(int op0, int ra, int op1, int opn, int rb) { return (uint16_t)((op0 << 12) | (ra << 9) | (op1 << 6) | (opn << 3) | rb); }
 static uint16_t jcc(int cond, int off) { return (uint16_t)((cond << 12) | (7 << 9) | ((off < 0 ? 1 : 0) << 6) | (off < 0 ? -off : off)); }

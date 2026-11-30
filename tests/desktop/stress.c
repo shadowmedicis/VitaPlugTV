@@ -51,7 +51,8 @@ static uint32_t run(VptvMachine *m, int frames, const unsigned *inputs, VptvRend
 		}
 	}
 	int w, h;
-	crc = vptv_crc32(crc, r ? vptv_render_frame(r, &w, &h) : vptv_video_frame(m, &w, &h), (size_t)w * h * 4);
+	const void *px = r ? vptv_render_frame(r, &w, &h) : vptv_video_frame(m, &w, &h);   /* w, h first */
+	crc = vptv_crc32(crc, px, (size_t)w * h * 4);
 	for (uint32_t a = 0; a < 0x2800; a++) {
 		const uint16_t v = vptv_peek(m, a);
 		crc = vptv_crc32(crc, &v, 2);
@@ -96,8 +97,10 @@ int main(int argc, char **argv)
 			if (taken && (i % 7) == 0) {
 				vptv_render_run(r);
 				int w, h;
-				const uint32_t a = vptv_crc32(0, vptv_video_frame(m, &w, &h), (size_t)w * h * 4);
-				const uint32_t b = vptv_crc32(0, vptv_render_frame(r, &w, &h), (size_t)w * h * 4);
+				const void *pa = vptv_video_frame(m, &w, &h);   /* w, h set before they are used */
+				const uint32_t a = vptv_crc32(0, pa, (size_t)w * h * 4);
+				const void *pb = vptv_render_frame(r, &w, &h);
+				const uint32_t b = vptv_crc32(0, pb, (size_t)w * h * 4);
 				checks++;
 				if (a != b && fails++ < 5)
 					fprintf(stderr, "frame %d: async picture %08x != in place %08x\n", f + i, (unsigned)b, (unsigned)a);

@@ -164,7 +164,8 @@ static void golden(App *a)
 	}
 	const uint64_t t1 = plat_time_us();
 	int w, h;
-	const uint32_t vcrc = vptv_crc32(0, vptv_video_frame(m, &w, &h), (size_t)w * h * 4);
+	const void *px = vptv_video_frame(m, &w, &h);   /* w, h set before they are used */
+	const uint32_t vcrc = vptv_crc32(0, px, (size_t)w * h * 4);
 	uint32_t acrc = 0;
 	for (int f = 0; f < 30; f++) {
 		vptv_set_input(m, 0, VPTV_BTN_A | VPTV_BTN_RIGHT);
@@ -197,7 +198,8 @@ static void golden(App *a)
 		while ((n = vptv_audio_read(m, buf, 4096)) > 0)
 			acrc = vptv_crc32(acrc, buf, n * 4);
 	}
-	const uint32_t hv = vptv_crc32(0, vptv_video_frame(m, &w, &h), (size_t)w * h * 4);
+	px = vptv_video_frame(m, &w, &h);
+	const uint32_t hv = vptv_crc32(0, px, (size_t)w * h * 4);
 	snprintf(msg, sizeof(msg), "hardware test video frame 60: %08x (desktop golden %08x)", (unsigned)hv, (unsigned)VPTV_GOLDEN_HW_VIDEO);
 	check(hv == (uint32_t)VPTV_GOLDEN_HW_VIDEO, msg);
 	snprintf(msg, sizeof(msg), "hardware test audio 60 frames: %08x (desktop golden %08x)", (unsigned)acrc, (unsigned)VPTV_GOLDEN_HW_AUDIO);

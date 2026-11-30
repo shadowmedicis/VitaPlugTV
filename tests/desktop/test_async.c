@@ -41,8 +41,11 @@ int main(int argc, char **argv)
 		drawn += vptv_render_take(b, r) > 0;
 		vptv_render_run(r);
 		int w, h;
-		const uint32_t ca = vptv_crc32(0, vptv_video_frame(a, &w, &h), (size_t)w * h * 4);
-		const uint32_t cb = vptv_crc32(0, vptv_render_frame(r, &w, &h), (size_t)w * h * 4);
+		/* the frame pointer first: argument evaluation order is unspecified (w, h are set by the call) */
+		const void *pa = vptv_video_frame(a, &w, &h);
+		const uint32_t ca = vptv_crc32(0, pa, (size_t)w * h * 4);
+		const void *pb = vptv_render_frame(r, &w, &h);
+		const uint32_t cb = vptv_crc32(0, pb, (size_t)w * h * 4);
 		if (ca != cb && bad++ < 5)
 			fprintf(stderr, "frame %d: sync %08x async %08x\n", f, (unsigned)ca, (unsigned)cb);
 	}

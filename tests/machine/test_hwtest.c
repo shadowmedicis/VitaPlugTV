@@ -109,7 +109,8 @@ int main(int argc, char **argv)
 				a2 = vptv_crc32(a2, buf, n * 4);
 		}
 		if (m) {
-			const uint32_t v2 = vptv_crc32(0, vptv_video_frame(m, &w, &h), (size_t)w * h * 4);
+			const void *px = vptv_video_frame(m, &w, &h);   /* w, h set before they are used */
+			const uint32_t v2 = vptv_crc32(0, px, (size_t)w * h * 4);
 			CHECK(v2 == vcrc && a2 == acrc, "driver spec run identical to the built-in profile (%08x/%08x)", v2, a2);
 			vptv_destroy(m);
 		}
