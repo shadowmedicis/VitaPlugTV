@@ -24,6 +24,8 @@ jobs:
     name: PS Vita VPK
     runs-on: ubuntu-latest
     container: vitasdk/vitasdk:latest
+    permissions:
+      contents: write   # publish the release on v* tags (the default token is read-only)
     steps:
       - name: Tools
         run: |
@@ -42,8 +44,24 @@ jobs:
         with:
           name: VitaPlugTV-vpk
           path: release/*
+      - name: Release notes (CHANGELOG section of the version)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          awk -v v="## $V" 'index($0, v) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > release-notes.md
+          {
+            echo
+            echo "### Install"
+            echo "Copy \`VitaPlugTV-$V.vpk\` to the PS Vita and install it with VitaShell. Import your own dumps"
+            echo "from the app (no ROM is included). Documentation: README.md, docs/ARCHITECTURE.md, docs/PERFORMANCE.md."
+            echo
+            echo "SHA-256: \`$(cut -d' ' -f1 release/VitaPlugTV-$V.vpk.sha256)\`"
+          } >> release-notes.md
       - name: Publish the release (tags v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: VitaPlugTV ${{ github.ref_name }}
+          body_path: release-notes.md
           files: release/*
