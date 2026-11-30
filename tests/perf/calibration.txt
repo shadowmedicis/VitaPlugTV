@@ -1,0 +1,8 @@
+# cycles per ARM instruction on the PS Vita (Cortex-A9, 333 MHz), fitted on console logs.
+# 0.2.3 console log, jak_sith in game: emulation ~10.5 ms/frame, drawing ~19.8 ms/frame (one worker)
+# vs scripts/vitaperf.sh jak_sith 1800 frames: 3626 k instr/frame (emu), 5331 k instr/frame (draw).
+emu_cpi = 0.96
+draw_cpi = 1.24
+# Check 2026-11-30, 0.2.5 console diag (jak_sith from the user's resume point, last 240 frames):
+#   emulation 15.55 ms measured vs 15.44 ms predicted from jak_sith.resume (600 frames): CPI kept.
+# Benchmark from the console's own .resume files (scripts/vitaperf.sh ... STATE) to compare like with like.

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  desktop-tests:
+    name: Desktop test bench
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: sudo apt-get update && sudo apt-get install -y ninja-build zlib1g-dev
+      - name: Build and test
+        run: |
+          cmake -S . -B build-desktop -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DVPTV_TARGET=desktop
+          cmake --build build-desktop
+          cd build-desktop && ctest --output-on-failure
+
+  vita:
+    name: PS Vita VPK
+    runs-on: ubuntu-latest
+    container: vitasdk/vitasdk:latest
+    steps:
+      - name: Tools
+        run: |
+          if command -v apk >/dev/null; then apk add --no-cache cmake ninja python3 bash git;
+          else apt-get update && apt-get install -y cmake ninja-build python3 git; fi
+      - uses: actions/checkout@v4
+      - name: Release build
+        shell: bash
+        run: |
+          cmake -S . -B build-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DVPTV_TARGET=vita -DVPTV_RELEASE=ON
+          cmake --build build-release
+          V=$(sed -n 's/^set(VPTV_VERSION "\(.*\)")/\1/p' CMakeLists.txt)
+          mkdir -p release && cp build-release/src/platform/vita/VitaPlugTV.vpk "release/VitaPlugTV-$V.vpk"
+          (cd release && sha256sum "VitaPlugTV-$V.vpk" > "VitaPlugTV-$V.vpk.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VitaPlugTV-vpk
+          path: release/*
+      - name: Publish the release (tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*

@@ -1,0 +1,24 @@
+# Reference checkouts used for the audit (pinned commits in docs/AUDIT.md)
+.ref/
+# Build trees
+build*/
+release/
+# Never commit dumps, BIOS or commercial assets (put your own dumps in third_party/ROMs/: ignored)
+third_party/ROMs/
+*.bin
+*.zip
+*.u[0-9]
+*.u[0-9][0-9]
+*.rom
+*.nand
+*.resume
+*.state
+!tests/roms/*.s
+*.eeprom
+*.vpk
+.DS_Store
+# info packs made by tools/metadata (may contain third-party artwork)
+packs/
+# Python caches
+__pycache__/
+*.pyc
