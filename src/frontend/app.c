@@ -3,6 +3,7 @@
  */
 #include "app.h"
 #include "gamemeta.h"
+#include "update.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -307,9 +308,39 @@ int play_save_state(App *a, int manual)
 static void io_job_run(void *arg)
 {
 	App *a = (App *)arg;
-	a->io_job.result = plat_write_file(a->io_job.path, a->io_job.buf, a->io_job.size);
+	if (a->io_job.png_w)
+		a->io_job.result = plat_write_png(a->io_job.path, a->io_job.buf, a->io_job.png_w, a->io_job.png_h);
+	else
+		a->io_job.result = plat_write_file(a->io_job.path, a->io_job.buf, a->io_job.size);
 	free(a->io_job.buf);
 	a->io_job.buf = NULL;
+}
+
+/* the app's title picture of a game without blocking it: PNG encoding and the memory card write
+ * took ~25 ms on the emulation core (a late frame and a few sound underruns, 1.1.0 console log) */
+static void play_capture_bg(App *a, Game *gm, const void *rgba, int w, int h)
+{
+	if (!a->io_worker)
+		a->io_worker = plat_worker_start("vptv_io", 0, io_job_run, a);
+	if (!a->io_worker || plat_worker_busy(a->io_worker))
+		return;   /* the worker is writing the resume point: the picture waits for another session */
+	plat_worker_wait(a->io_worker);
+	void *copy = malloc((size_t)w * h * 4);
+	if (!copy)
+		return;
+	memcpy(copy, rgba, (size_t)w * h * 4);
+	char dir[300];
+	snprintf(dir, sizeof(dir), "%s/%s", DIR_ARTWORK, gm->id);
+	plat_mkdir(dir);
+	snprintf(a->io_job.path, sizeof(a->io_job.path), "%s/title.png", dir);
+	a->io_job.buf = copy;
+	a->io_job.size = (size_t)w * h * 4;
+	a->io_job.png_w = w;
+	a->io_job.png_h = h;
+	a->io_job.result = 0;
+	meta_free(&gm->meta);   /* reloaded with the picture when the library shows it again */
+	plat_log(LOG_INFO, "capture %s queued", a->io_job.path);
+	plat_worker_kick(a->io_worker);
 }
 
 /* the resume point without blocking the game: the state is copied now, written by the I/O worker */
@@ -323,7 +354,7 @@ int play_save_state_bg(App *a)
 		return a->io_worker ? 0 : play_save_state(a, 0);   /* still writing the last one: next time */
 	plat_worker_wait(a->io_worker);
 	if (a->io_job.result != 0)
-		plat_log(LOG_ERROR, "state NOT saved to %s", a->io_job.path);
+		plat_log(LOG_ERROR, "background write of %s failed", a->io_job.path);
 	const size_t n = vptv_state_size(a->machine);
 	void *buf = malloc(n);
 	if (!buf || vptv_state_save(a->machine, buf, n) != VPTV_OK) {
@@ -331,6 +362,7 @@ int play_save_state_bg(App *a)
 		return -1;
 	}
 	state_path(&a->lib.games[a->play_game], 0, a->io_job.path, sizeof(a->io_job.path));
+	a->io_job.png_w = a->io_job.png_h = 0;
 	a->io_job.buf = buf;
 	a->io_job.size = n;
 	a->io_job.result = 0;
@@ -367,7 +399,7 @@ int play_start(App *a, int idx, int resume)
 	g->cfg_known = 0;
 	const char *mid = game_machine(g, a->play_cfg.machine);
 	if (g->db && g->status == COMPAT_UNSUPPORTED) {
-		app_toast(a, 1, "%s %s", g->db->short_hw, T("n'est pas encore \xc3\xa9mul\xc3\xa9 (autre puce que les SPG24x)", "is not emulated yet (another chip than the SPG24x)"));
+		app_toast(a, 1, "%s (%s)", T("Ce jeu n'est pas encore \xc3\xa9mul\xc3\xa9", "This game is not emulated yet"), g->db->short_hw);
 		plat_log(LOG_INFO, "launch %s refused: %s not emulated", g->id, g->db->short_hw);
 		return -1;
 	}
@@ -652,7 +684,7 @@ void play_frame(App *a)
 				if (!plat_file_exists(p2)) {
 					int w, h;
 					const void *fb = game_picture(a, &w, &h);
-					meta_save_capture(gm->id, &gm->meta, META_TITLE, fb, w, h);
+					play_capture_bg(a, gm, fb, w, h);
 				}
 			}
 			a->play_frames++;
@@ -856,6 +888,7 @@ int app_main(void)
 
 	a->screen = SCR_SPLASH;
 	a->splash_start = plat_time_us();
+	update_init(a);   /* result of an update that just ran (toast), removes the updater app */
 #ifdef VPTV_AUTOTEST
 	autotest_start(a);
 #endif
@@ -866,11 +899,25 @@ int app_main(void)
 #ifdef VPTV_AUTOTEST
 		autotest_before_frame(a);
 #endif
+		update_tick(a);
 		if (a->screen == SCR_PLAY) {
 			play_frame(a);
 		} else {
 			gfx_frame_begin(C_BG);
-			draw_screen(a);
+			if (update_modal(a)) {   /* the update window takes the input: the screen under it is only drawn */
+				const uint32_t keys = a->keys;
+				const int tap = ui_touch.tap, dragging = ui_touch.dragging;
+				a->keys = 0;
+				ui_touch.tap = 0;
+				ui_touch.dragging = 0;
+				draw_screen(a);
+				ui_touch.tap = tap;
+				ui_touch.dragging = dragging;
+				a->keys = keys;
+				update_draw(a);
+			} else {
+				draw_screen(a);
+			}
 			if (a->toast[0] && plat_time_us() < a->toast_until)
 				ui_toast(a->toast, a->toast_warning);
 			gfx_frame_end();
@@ -881,6 +928,7 @@ int app_main(void)
 		a->frame++;
 	}
 	play_stop(a);
+	update_shutdown();
 	plat_worker_stop(a->io_worker);
 	plat_worker_stop(a->slot[0].w);
 	plat_worker_stop(a->slot[1].w);

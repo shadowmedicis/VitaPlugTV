@@ -8,7 +8,7 @@
 #include "ui.h"
 #include "vptv.h"
 
-#define APP_VERSION "1.0.0"
+#define APP_VERSION "1.2.0"
 #define APP_DEVELOPER "shadowmedicis"
 #ifdef VPTV_RELEASE
 #define APP_BUILD_KIND "version publique"
@@ -121,7 +121,7 @@ typedef struct {
 	int render_slots;             /* 0: drawing in place */
 	/* save files written in the background (the SD card can take 30+ ms) */
 	PlatWorker *io_worker;
-	struct { char path[300]; void *buf; size_t size; int result; } io_job;
+	struct { char path[300]; void *buf; size_t size; int result; int png_w, png_h; } io_job;   /* png_w != 0: a PNG picture */
 	/* main loop breakdown for the performance log */
 	uint64_t perf_wait_sum, perf_gfx_sum, perf_upload_sum;
 	int render_next;

@@ -41,6 +41,10 @@ static void init_size(I2cMem *e, uint32_t size)
 void i2cmem_init_24c16(I2cMem *e) { init_size(e, 0x800); }
 /* i2c_24c04_device: i2cmem_device(..., 0, 16, 0x200) (spg2xx_jakks.cpp boards) */
 void i2cmem_init_24c04(I2cMem *e) { init_size(e, 0x200); }
+/* i2c_24c08_device: i2cmem_device(..., 0, 16, 0x400) (Hasbro boards in spg2xx.cpp) */
+void i2cmem_init_24c08(I2cMem *e) { init_size(e, 0x400); }
+/* i2c_24c02_device: i2cmem_device(..., 0, 8, 0x100) */
+void i2cmem_init_24c02(I2cMem *e) { init_size(e, 0x100); e->write_page_size = 8; }
 
 void i2cmem_write_sda(I2cMem *e, int state)
 {

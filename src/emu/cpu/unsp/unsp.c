@@ -20,6 +20,16 @@
 #include <limits.h>
 #include <string.h>
 
+/* VitaPlugTV: the interpreter is compiled once per work-RAM size, as a constant (a limit read from
+ * memory cost ~1 % on the console): this file for the SPG24x (0x2800 words, unsp_execute), and
+ * unsp_ram1000.c includes it again for the SPG110 (0x1000 words, unsp_execute_ram1000) with only
+ * the execution path. */
+#ifndef UNSP_RAM_END
+#define UNSP_RAM_END 0x2800
+#define UNSP_EXECUTE unsp_execute
+#define UNSP_PUBLIC 1
+#endif
+
 #define R       (c->s.r)
 #define S       (c->s)
 #define BIT(x, n) (((x) >> (n)) & 1)
@@ -45,7 +55,7 @@ static inline uint16_t rd16(UnspCpu *c, uint32_t a)
 	if (a >= 0x4000) {
 		if (c->fast_rom && a < c->fast_rom_end)
 			return c->fast_rom[a & c->fast_rom_mask];
-	} else if (a < 0x2800 && c->fast_ram) {
+	} else if (a < UNSP_RAM_END && c->fast_ram) {
 		return c->fast_ram[a];
 	}
 	c->touched = 1;
@@ -55,7 +65,7 @@ static inline void wr16(UnspCpu *c, uint32_t a, uint16_t d)
 {
 	c->touched = 1;
 	a &= 0x3fffff;
-	if (a < 0x2800 && c->fast_ram_w) {
+	if (a < UNSP_RAM_END && c->fast_ram_w) {
 		if (c->insn_icount <= c->sync_icount)
 			c->sync(c->ctx);
 		c->fast_ram_w[a] = d;
@@ -127,6 +137,7 @@ static inline uint16_t pop(UnspCpu *c, uint32_t *reg)
 
 static inline void swap32(uint32_t *a, uint32_t *b) { uint32_t t = *a; *a = *b; *b = t; }
 
+#if UNSP_PUBLIC
 uint16_t unsp_get_ds(const UnspCpu *c) { return (c->s.r[REG_SR] >> 10) & 0x3f; }
 
 void unsp_set_ds(UnspCpu *c, uint16_t ds)
@@ -172,6 +183,7 @@ uint16_t unsp_get_fr(const UnspCpu *c)
 uint32_t unsp_lpc(const UnspCpu *c) { return ((c->s.r[REG_SR] & 0x3f) << 16) | c->s.r[REG_PC]; }
 
 uint8_t unsp_get_csb(const UnspCpu *c) { return (uint8_t)(1 << ((unsp_lpc(c) >> 20) & 3)); }
+#endif
 
 /* ---- interrupts (unsp.cpp trigger_fiq / trigger_irq / check_irqs) ---- */
 
@@ -218,6 +230,7 @@ static inline void check_irqs(UnspCpu *c)
 		trigger_irq(c, highest_irq - 1);
 }
 
+#if UNSP_PUBLIC
 void unsp_set_line(UnspCpu *c, int inputnum, int state)
 {
 	/* unsp.cpp set_state_unsynced */
@@ -227,6 +240,7 @@ void unsp_set_line(UnspCpu *c, int inputnum, int state)
 	if (inputnum >= UNSP_FIQ_LINE && inputnum <= UNSP_IRQ7_LINE)
 		S.sirq |= (1u << inputnum);
 }
+#endif
 
 /* ---- unsp_jumps.cpp execute_jumps ---- */
 
@@ -865,6 +879,7 @@ static inline void execute_one(UnspCpu *c, uint16_t op)
 	execute_remaining(c, op);
 }
 
+#if UNSP_PUBLIC
 void unsp_init(UnspCpu *c, int iso, void *ctx, unsp_read16_fn rd, unsp_write16_fn wr)
 {
 	memset(c, 0, sizeof(*c));
@@ -887,6 +902,8 @@ void unsp_set_fast_memory(UnspCpu *c, const uint16_t *rom, uint32_t rom_mask, co
 	c->fast_ram = ram;
 }
 
+#endif
+
 /* same CPU state, icount aside */
 static inline int idle_same_state(UnspCpu *c)
 {
@@ -894,6 +911,7 @@ static inline int idle_same_state(UnspCpu *c)
 	return memcmp(&c->idle_snap, &S, sizeof(S)) == 0;
 }
 
+#if UNSP_PUBLIC
 void unsp_idle_forget(UnspCpu *c) { c->idle_valid = 0; }
 
 void unsp_reset(UnspCpu *c)
@@ -909,6 +927,8 @@ void unsp_reset(UnspCpu *c)
 	S.pri = 8;
 	S.divq_bit = UINT32_MAX;
 }
+
+#endif
 
 /* The loop, instantiated with constant flags: the play path has no trace test (Vita cost model:
  * ~45 ARM instructions of bookkeeping per emulated instruction before this) */
@@ -963,7 +983,7 @@ static inline __attribute__((always_inline)) void run_loop(UnspCpu *c, const int
 	c->instructions += n;
 }
 
-int unsp_execute(UnspCpu *c, int cycles)
+int UNSP_EXECUTE(UnspCpu *c, int cycles)
 {
 	S.icount += cycles;
 	c->slice_start = S.icount;
@@ -988,7 +1008,9 @@ int unsp_execute(UnspCpu *c, int cycles)
 	return start - S.icount;
 }
 
+#if UNSP_PUBLIC
 int unsp_slice_elapsed(const UnspCpu *c)
 {
 	return c->slice_start - c->s.icount;
 }
+#endif

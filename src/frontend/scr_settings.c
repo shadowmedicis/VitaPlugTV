@@ -1,14 +1,15 @@
 /*  VitaPlugTV frontend: global settings and per-game settings. GPL-3.0-or-later. */
 #include "app.h"
 #include "drivers.h"
+#include "update.h"
 
 #include <stdio.h>
 #include <string.h>
 
 #define ROW_X 28
 #define ROW_Y 81
-#define ROW_DY 48
-#define ROW_H 42
+#define ROW_DY 46
+#define ROW_H 40
 
 static void row_frame(float x, float y, float w, int focused)
 {
@@ -26,12 +27,12 @@ static void arrows_value(float cx, float y, const char *v, int focused, int mute
 	gfx_text_center(FONT_SEMIBOLD, TS(19), cx - 78, y + 8, ac, "\xe2\x80\xb9");
 	gfx_text_center(FONT_SEMIBOLD, TS(19), cx + 77, y + 8, ac, "\xe2\x80\xba");
 	const int s = gfx_fit_size(FONT_SEMIBOLD, TS(19), 140, v);
-	gfx_text_center(FONT_SEMIBOLD, s, cx, y + 21 - s * 0.62f, muted ? C_MUTED : C_TEXT, v);
+	gfx_text_center(FONT_SEMIBOLD, s, cx, y + ROW_H / 2 - s * 0.62f, muted ? C_MUTED : C_TEXT, v);
 }
 
 /* ---------------------------------------------------------------- global --- */
 
-enum { G_LANG, G_RATIO, G_FILTER, G_VOLUME, G_MAPPING, G_ROMS, G_LOGS, G_TEXT, G_ROWS };
+enum { G_LANG, G_RATIO, G_FILTER, G_VOLUME, G_MAPPING, G_ROMS, G_LOGS, G_TEXT, G_UPDATE, G_ROWS };
 
 static int wrapi(int v, int n) { return (v % n + n) % n; }
 
@@ -52,6 +53,7 @@ static void change(App *a, int row, int dir)
 	case G_ROMS: break;   /* fixed folder: OK opens the importer */
 	case G_LOGS: c->log_level = wrapi(c->log_level + dir, 3); break;
 	case G_TEXT: c->text_size ^= 1; app_apply_language(a); break;
+	case G_UPDATE: c->update_auto ^= 1; break;
 	}
 }
 
@@ -68,6 +70,7 @@ static void reset_row(App *a, int row)
 	case G_MAPPING: c->mapping = d.mapping; break;
 	case G_LOGS: c->log_level = d.log_level; break;
 	case G_TEXT: c->text_size = d.text_size; app_apply_language(a); break;
+	case G_UPDATE: c->update_auto = d.update_auto; c->update_skip[0] = 0; break;
 	}
 }
 
@@ -160,6 +163,19 @@ static void preview(App *a, int row)
 			"Enlarges list and sheet text for reading on the 5\" screen.");
 		gfx_text_center(FONT_BOLD, a->cfg.text_size ? 44 : 34, bx + bw / 2, by + 42, C_TEXT, "Aa");
 		break;
+	case G_UPDATE:
+		title = T("Mises \xc3\xa0 jour", "Updates");
+		desc = T("\xc2\xab Automatiques \xc2\xbb : au lancement, si le Wi-Fi est actif, VitaPlugTV cherche une nouvelle version sur GitHub et propose de l'installer. \xe2\x9c\x95 cherche maintenant.",
+			"\"Automatic\": at start, with Wi-Fi on, VitaPlugTV looks for a new version on GitHub and offers to install it. \xe2\x9c\x95 checks now.");
+		ui_logo_icon(bx + 24, by + 30, 44, C_TEXT, 1);
+		snprintf(buf, sizeof(buf), "%s %s", T("Version install\xc3\xa9" "e", "Installed version"), APP_VERSION);
+		gfx_text(FONT_SEMIBOLD, 17, bx + 84, by + 34, C_TEXT, buf);
+		gfx_text(FONT_MONO, 13, bx + 84, by + 64, C_MUTED, "github.com/" UPDATE_REPO);
+		if (a->cfg.update_skip[0]) {
+			snprintf(buf, sizeof(buf), "%s %s", T("Version ignor\xc3\xa9" "e :", "Skipped version:"), a->cfg.update_skip);
+			gfx_text(FONT_MEDIUM, 14, bx + 84, by + 92, C_DIM, buf);
+		}
+		break;
 	}
 	gfx_text(FONT_BOLD, TS(20), px + 19, py + 210, C_TEXT, title);
 	const int h = gfx_text_wrap(FONT_MEDIUM, TS(16), px + 19, py + 243, pw - 38, 23, C_TEXT2, desc, 1);
@@ -175,6 +191,11 @@ void scr_settings(App *a)
 		cfg_save(&a->cfg);
 		browser_open(a, a->br_path);
 		app_push(a, SCR_BROWSER);
+		return;
+	}
+	if (a->set_focus == G_UPDATE && (a->keys & K_OK)) {
+		cfg_save(&a->cfg);
+		update_check(a, 1);
 		return;
 	}
 	if (a->keys & K_LEFT) change(a, a->set_focus, -1);
@@ -194,7 +215,7 @@ void scr_settings(App *a)
 	const char *labels[G_ROWS] = {
 		T("Langue", "Language"), T("Ratio d'image", "Aspect ratio"), T("Filtre vid\xc3\xa9o", "Video filter"), "Volume",
 		T("Mapping des boutons", "Button mapping"), T("Dossier des dumps", "Dumps folder"), T("Journaux (logs)", "Logs"),
-		T("Taille du texte", "Text size")
+		T("Taille du texte", "Text size"), T("Mises \xc3\xa0 jour", "Updates")
 	};
 	for (int i = 0; i < G_ROWS; i++) {
 		const float y = ROW_Y + i * ROW_DY;
@@ -205,7 +226,7 @@ void scr_settings(App *a)
 		}
 		const int f = a->set_focus == i;
 		row_frame(ROW_X, y, 560, f);
-		gfx_text(f ? FONT_SEMIBOLD : FONT_MEDIUM, TS(19), ROW_X + 17, y + 21 - TS(19) * 0.62f, C_TEXT, labels[i]);
+		gfx_text(f ? FONT_SEMIBOLD : FONT_MEDIUM, TS(19), ROW_X + 17, y + ROW_H / 2 - TS(19) * 0.62f, C_TEXT, labels[i]);
 		char v[96];
 		switch (i) {
 		case G_LANG:
@@ -214,25 +235,26 @@ void scr_settings(App *a)
 		case G_RATIO: arrows_value(492, y, label_ratio(a, a->cfg.ratio), f, 0); break;
 		case G_FILTER: arrows_value(492, y, label_filter(a, a->cfg.filter), f, 0); break;
 		case G_VOLUME:
-			gfx_rrect(370, y + 18, 150, 7, 3.5f, HEX(0x26346C));
-			gfx_rrect(370, y + 18, 150 * a->cfg.volume / 100.0f, 7, 3.5f, C_ORANGE);
+			gfx_rrect(370, y + ROW_H / 2 - 3.5f, 150, 7, 3.5f, HEX(0x26346C));
+			gfx_rrect(370, y + ROW_H / 2 - 3.5f, 150 * a->cfg.volume / 100.0f, 7, 3.5f, C_ORANGE);
 			snprintf(v, sizeof(v), "%d", a->cfg.volume);
-			gfx_text_right(FONT_SEMIBOLD, TS(19), 572, y + 21 - TS(19) * 0.62f, C_TEXT, v);
+			gfx_text_right(FONT_SEMIBOLD, TS(19), 572, y + ROW_H / 2 - TS(19) * 0.62f, C_TEXT, v);
 			break;
 		case G_MAPPING:
 			snprintf(v, sizeof(v), "%s  \xe2\x80\xba", a->cfg.mapping ? T("A / B invers\xc3\xa9s", "A / B swapped") : T("Par d\xc3\xa9" "faut", "Default"));
-			gfx_text_right(FONT_MEDIUM, TS(17), 572, y + 21 - TS(17) * 0.62f, f ? C_TEXT : C_TEXT2, v);
+			gfx_text_right(FONT_MEDIUM, TS(17), 572, y + ROW_H / 2 - TS(17) * 0.62f, f ? C_TEXT : C_TEXT2, v);
 			break;
 		case G_ROMS: {
 			snprintf(v, sizeof(v), "%s/  \xe2\x80\xba", DIR_ROMS);
 			const int s = gfx_fit_size(FONT_MONO, TS(15), 300, v);
-			gfx_text_right(FONT_MONO, s, 572, y + 21 - s * 0.62f, f ? C_TEXT : C_TEXT2, v);
+			gfx_text_right(FONT_MONO, s, 572, y + ROW_H / 2 - s * 0.62f, f ? C_TEXT : C_TEXT2, v);
 			break;
 		}
 		case G_LOGS:
 			arrows_value(492, y, a->cfg.log_level == 0 ? T("D\xc3\xa9sactiv\xc3\xa9s", "Off") : a->cfg.log_level == 1 ? T("Normaux", "Normal") : T("D\xc3\xa9taill\xc3\xa9s", "Detailed"), f, 0);
 			break;
 		case G_TEXT: arrows_value(492, y, a->cfg.text_size ? T("Grande", "Large") : T("Normale", "Normal"), f, 0); break;
+		case G_UPDATE: arrows_value(492, y, a->cfg.update_auto ? T("Automatiques", "Automatic") : T("Manuelles", "Manual"), f, 0); break;
 		}
 	}
 	preview(a, a->set_focus);
@@ -387,12 +409,12 @@ void scr_game_settings(App *a)
 			val = buf;
 			break;
 		}
-		gfx_text(f ? FONT_SEMIBOLD : FONT_MEDIUM, TS(19), ROW_X + 17, y + 21 - TS(19) * 0.62f, C_TEXT, label);
+		gfx_text(f ? FONT_SEMIBOLD : FONT_MEDIUM, TS(19), ROW_X + 17, y + ROW_H / 2 - TS(19) * 0.62f, C_TEXT, label);
 		const int vs = gfx_fit_size(FONT_SEMIBOLD, TS(19), 190, val);
-		const int vw = gfx_text_right(FONT_SEMIBOLD, vs, ROW_X + rw - 34, y + 21 - vs * 0.62f, own || i == GS_COMBO ? C_TEXT : C_MUTED, val);
-		gfx_text(FONT_SEMIBOLD, TS(19), ROW_X + rw - 24, y + 21 - TS(19) * 0.62f, f ? C_TEXT : C_MUTED, "\xe2\x80\xba");
+		const int vw = gfx_text_right(FONT_SEMIBOLD, vs, ROW_X + rw - 34, y + ROW_H / 2 - vs * 0.62f, own || i == GS_COMBO ? C_TEXT : C_MUTED, val);
+		gfx_text(FONT_SEMIBOLD, TS(19), ROW_X + rw - 24, y + ROW_H / 2 - TS(19) * 0.62f, f ? C_TEXT : C_MUTED, "\xe2\x80\xba");
 		if (own)
-			gfx_circle(ROW_X + rw - 34 - vw - 18, y + 21, 4.5f, C_ORANGE);
+			gfx_circle(ROW_X + rw - 34 - vw - 18, y + ROW_H / 2, 4.5f, C_ORANGE);
 	}
 	const float ny = ROW_Y + GS_RESET * ROW_DY + 4;
 	gfx_circle(ROW_X + 7, ny + 9, 4.5f, C_ORANGE);

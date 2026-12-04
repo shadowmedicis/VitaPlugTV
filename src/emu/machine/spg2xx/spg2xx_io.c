@@ -46,13 +46,15 @@ enum {
 
 /* ------------------------------------------------------ irq outputs --- */
 /* spg2xx_device::configure_spg_io: timer -> IRQ2, uart/adc -> IRQ3, ext -> IRQ5,
- * hi-freq periodic -> IRQ6, TMB/4Hz/key -> IRQ7 */
+ * hi-freq periodic -> IRQ6, TMB/4Hz/key -> IRQ7.
+ * spg110_device::configure_spg_io: timer -> IRQ3, uart/adc -> IRQ4, ext -> IRQ4,
+ * hi-freq periodic -> IRQ5, TMB/4Hz/key -> IRQ6. */
 
-static void check_timers_irq(Spg2xx *m)  { spg_irq(m, UNSP_IRQ2_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x0c00) != 0); }
-static void check_data_irq(Spg2xx *m)    { spg_irq(m, UNSP_IRQ3_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x6100) != 0); }
-static void check_external_irq(Spg2xx *m){ spg_irq(m, UNSP_IRQ5_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x1200) != 0); }
-static void check_hifreq_periodic_irq(Spg2xx *m) { spg_irq(m, UNSP_IRQ6_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x0070) != 0); }
-static void check_tmb_lofreq_key_irq(Spg2xx *m)  { spg_irq(m, UNSP_IRQ7_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x008b) != 0); }
+static void check_timers_irq(Spg2xx *m)  { spg_irq(m, m->soc110 ? UNSP_IRQ3_LINE : UNSP_IRQ2_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x0c00) != 0); }
+static void check_data_irq(Spg2xx *m)    { spg_irq(m, m->soc110 ? UNSP_IRQ4_LINE : UNSP_IRQ3_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x6100) != 0); }
+static void check_external_irq(Spg2xx *m){ spg_irq(m, m->soc110 ? UNSP_IRQ4_LINE : UNSP_IRQ5_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x1200) != 0); }
+static void check_hifreq_periodic_irq(Spg2xx *m) { spg_irq(m, m->soc110 ? UNSP_IRQ5_LINE : UNSP_IRQ6_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x0070) != 0); }
+static void check_tmb_lofreq_key_irq(Spg2xx *m)  { spg_irq(m, m->soc110 ? UNSP_IRQ6_LINE : UNSP_IRQ7_LINE, (IO_IRQ_ENABLE & IO_IRQ_STATUS & 0x008b) != 0); }
 
 static void check_all_irqs(Spg2xx *m, uint16_t changed)
 {

@@ -204,6 +204,19 @@ typedef struct Spg2xx {
 	/* render contexts only: palette lookup built for these r3c / r30 */
 	int lut_valid;
 	uint16_t lut_r3c, lut_r30;
+	/* SunPlus SPG110 instead of SPG24x (spg2xx_set_soc110): other memory map, IRQ routing, video */
+	int soc110;
+	/* frame length: 450000 cycles at 60 Hz, 540000 for PAL units (MAME spg2xx_pal: 50 Hz, same
+	 * 262 lines); line_off[l] = (frame << 16) * l / 262 */
+	int pal;
+	uint16_t sprite_max;             /* 256 on the SPG24x, 64 on the SPG28x (MAME spg28x_device) */
+	uint32_t frame_cycles;
+	uint64_t line_off[SPG_LINES + 1];
+	/* render contexts only (SPG110): pens built from this palette */
+	int pens110_valid;
+	uint16_t pens110_pal[256];
+	uint32_t pens110[256];
+	struct Spg110Scratch *r110;      /* SPG110 renderer work area (spg110_free_scratch) */
 } Spg2xx;
 
 void spg2xx_init(Spg2xx *m, const uint16_t *rom, uint32_t rom_words, uint32_t map_mask, const SpgBoardHooks *hooks);
@@ -214,6 +227,37 @@ void spg2xx_write(Spg2xx *m, uint32_t addr, uint16_t data);
 uint16_t spg2xx_peek(const Spg2xx *m, uint32_t addr);   /* no side effects (renderer, debug) */
 void spg2xx_post_load(Spg2xx *m);       /* rebuild derived data after a state load */
 void spg2xx_set_xram(Spg2xx *m, uint16_t *xram, uint32_t base);   /* board RAM above the ROM (battery backed) */
+void spg2xx_set_soc110(Spg2xx *m);      /* after init, before reset: the machine is an SPG110 */
+void spg2xx_set_pal(Spg2xx *m, int pal); /* after init, before reset: 50 Hz unit, PAL flag set */
+void spg2xx_set_sprite_max(Spg2xx *m, uint16_t n);   /* after init, before reset (SPG28x: 64) */
+
+/* ---- SPG110 (MAME spg110.cpp, spg110_video.cpp) ----
+ * Same u'nSP CPU, I/O block (at 0x3200), DMA-less SPU subset; a different video chip with its own
+ * memory (tile RAM, sprite tables, HSL palette) filled by a video DMA. That memory and the video
+ * registers are kept in parts of SpgState the SPG110 map never uses, so save states and the
+ * asynchronous drawing copy them with no format change:
+ *   st.ram[0x1000-0x1fff]  video RAM 0x0000-0x0fff      st.ram[0x3100-0x38ff] video RAM 0x1000-0x17ff
+ *   st.ram[0x2300-0x25ff]  sprite tile / attr1 / attr2  st.ram[0x2600-0x26ff] palette (HSL)
+ *   st.video.regs[]        registers at their 0x20xx offset, IRQ / DMA flags at 0xf0-0xf6
+ * (main RAM 0x0000-0x0fff, 0x2050-0x205f, 0x2100-0x22ff and 0x3080-0x30ff stay at their address). */
+#define S110_VRAM_LO   0x1000
+#define S110_VRAM_HI   0x3100
+#define S110_SPRTILE   0x2300
+#define S110_SPRATTR1  0x2400
+#define S110_SPRATTR2  0x2500
+#define S110_PAL       0x2600
+uint16_t spg110_read(Spg2xx *m, uint32_t addr);
+void spg110_write(Spg2xx *m, uint32_t addr, uint16_t data);
+uint16_t spg110_peek(const Spg2xx *m, uint32_t addr);
+void spg110_video_reset(Spg2xx *m);
+uint16_t spg110_video_r(Spg2xx *m, uint32_t offset);
+void spg110_video_w(Spg2xx *m, uint32_t offset, uint16_t data);
+void spg110_video_vblank(Spg2xx *m, int state);
+void spg110_video_screenpos(Spg2xx *m);
+void spg110_dma_done(Spg2xx *m);
+void spg110_draw_range(Spg2xx *m, int from, int to);
+void spg110_free_scratch(Spg2xx *m);   /* before freeing or re-initialising a Spg2xx that drew SPG110 lines */
+#define SPG110_EV_DMA  (SPG_EV_CHIRQ0 + 15)   /* channel 15 has no registers on the SPG110: its FIQ timer never runs */
 
 /* ---- internal API shared by the device files ---- */
 uint64_t spg_time(const Spg2xx *m);     /* current time (Q16 cycles), exact during CPU execution */

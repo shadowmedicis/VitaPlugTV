@@ -16,6 +16,7 @@ void cfg_defaults(GlobalCfg *g)
 	g->log_level = 1;
 	g->text_size = 1;
 	g->frameskip = FSKIP_AUTO;
+	g->update_auto = 1;
 }
 
 static int parse_kv(char *line, char **k, char **v)
@@ -58,6 +59,8 @@ void cfg_load(GlobalCfg *g)
 		else if (!strcmp(k, "frameskip")) g->frameskip = clampi(n, 0, FSKIP_COUNT - 1);
 		else if (!strcmp(k, "overlay")) g->overlay = clampi(n, 0, 1);
 		else if (!strcmp(k, "last_game")) snprintf(g->last_game, sizeof(g->last_game), "%s", v);
+		else if (!strcmp(k, "update_auto")) g->update_auto = clampi(n, 0, 1);
+		else if (!strcmp(k, "update_skip")) snprintf(g->update_skip, sizeof(g->update_skip), "%s", v);
 	}
 	fclose(f);
 	if (version < 2) {
@@ -76,9 +79,9 @@ void cfg_save(const GlobalCfg *g)
 		return;
 	}
 	fprintf(f, "# VitaPlugTV global settings\nversion=2\nlanguage=%d\nratio=%d\nfilter=%d\nvolume=%d\nmapping=%d\nlogs=%d\n"
-		"text_size=%d\nframeskip=%d\noverlay=%d\nlast_game=%s\n",
+		"text_size=%d\nframeskip=%d\noverlay=%d\nlast_game=%s\nupdate_auto=%d\nupdate_skip=%s\n",
 		g->lang, g->ratio, g->filter, g->volume, g->mapping, g->log_level, g->text_size, g->frameskip,
-		g->overlay, g->last_game);
+		g->overlay, g->last_game, g->update_auto, g->update_skip);
 	fclose(f);
 }
 

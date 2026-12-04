@@ -27,10 +27,15 @@ size=0x200000
 crc=1b2ee700
 machine=gkr:map=1m;eeprom=1;up=8000;down=4000;left=2000;right=1000;a=0800;b=0400;c=0200;d=0100;menu=0020;p3=fffe;adc=----;center=000;name=spg243-mv_i2c
 ```
-`machine` keys: `map` 1m/2m/4m (mem_map_1m...), `eeprom` 0/1/4 (none, I2C_24C16, I2C_24C04 on port C), `up..menu` P1 bit
+`machine` keys: `map` 1m/2m/4m (mem_map_1m...), `eeprom` 0/1/4/8/2 (none, I2C_24C16, I2C_24C04, I2C_24C08, I2C_24C02; SDA bit 0 / SCL bit 1 of port C) or 66 (93C66 on port A: CS bit 0, CLK 1, DI 2, DO 3), `up..menu` P1 bit
 (hex) of each control, `p3` port C idle value, `adc` four chars for ADC channels 0-3 (`x`, `y`, `-`), `center` stick rest
 value, `name` label. Generic SPG24x boards (not Game-Key Ready) add `pa=plain` (port A = P1, no Game-Key mode), `p1` (P1 with
 nothing pressed), `low` (controls wired active low) and `p2` (port B value).
+Other keys: `soc=110` (SunPlus SPG110 instead of the SPG24x), `soc=28x` (SPG28x: 64 sprites), `pal=1` (50 Hz PAL unit:
+540000 cycles per frame, PAL flag set), `port=b` (the controls are on port B), `i2c=a` / `i2c=b` (the I2C
+EEPROM is on that port instead of port C), `m3=` (the menu button is this bit of port C), `xram=` (battery-backed
+board RAM from this word address), `e` / `f` (buttons 5 and 6). Extra `adc` characters: `0` (bound to an empty input
+port: reads 0) and `p` (pinball plunger: pulled with the left stick or by holding the d-pad down).
 A built-in profile id (`jakks_gkr_mv_i2c`, ...) is also accepted. A dump that no driver identifies starts on a generic
 profile (`jakks_gkr_1m_i2c`, or `_2m_` above 2 MiB), changeable in the game settings.
 
@@ -40,12 +45,17 @@ The VPK ships `drivers/*.ini` (read from `app0:drivers/`, then your own `ux0:dat
 | File | MAME source | Sets |
 |---|---|---|
 | `jakks_gkr.ini` | spg2xx_jakks_gkr.cpp (Game-Key Ready) | 23 |
-| `jakks.ini` | spg2xx_jakks.cpp (JAKKS TV Games, 24C04) | 33 |
-| `spg2xx_other.ini` | spg2xx.cpp, spg2xx_jakks_sharp.cpp (generic SPG24x boards) | 9 |
+| `jakks.ini` | spg2xx_jakks.cpp (JAKKS TV Games, 24C04) | 37 |
+| `spg2xx_other.ini` | spg2xx.cpp, spg2xx_jakks_sharp.cpp (generic SPG24x / SPG28x boards, PAL units) | 29 |
+| `spg110.ini` | spg110.cpp (SPG110: JAKKS, Conny) | 18 (+2 known, not emulated) |
 
 ```sh
 MAME_COMMIT=<hash> python3 tools/mame2driver/mame2driver.py <mame>/src/mame/tvgames/spg2xx_jakks.cpp > drivers/jakks.ini
+MAME_COMMIT=<hash> python3 tools/mame2driver/mame2driver.py --spg110 <mame>/src/mame/tvgames/spg110.cpp > drivers/spg110.ini
 ```
+For the SPG110 file the few input layouts of spg110.cpp (pinball plunger, controls on port B...) are transcribed in the
+generator (`SPG110_INPUTS`); it lists sets with two ROM chips (EA Sports, PAL) as known but not emulated, and skips the
+cartridge-only karaoke unit.
 The generator only writes sets wired like the boards the core emulates (SPG24x, inputs on port A, I2C on port C, ADC sticks,
 standard memory maps, MAME handlers it knows); every other set is listed in the file as skipped with the reason
 (custom memory map, port B wheel, ROM checksum patch, PAL, other SoC, controls outside port A...).

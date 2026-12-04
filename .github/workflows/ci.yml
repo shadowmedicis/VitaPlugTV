@@ -53,7 +53,8 @@ jobs:
           {
             echo
             echo "### Install"
-            echo "Copy \`VitaPlugTV-$V.vpk\` to the PS Vita and install it with VitaShell. Import your own dumps"
+            echo "From VitaPlugTV 1.2.0 on, the app offers this update itself (Wi-Fi on). Otherwise copy"
+            echo "\`VitaPlugTV-$V.vpk\` to the PS Vita and install it with VitaShell. Import your own dumps"
             echo "from the app (no ROM is included). Documentation: README.md, docs/ARCHITECTURE.md, docs/PERFORMANCE.md."
             echo
             echo "SHA-256: \`$(cut -d' ' -f1 release/VitaPlugTV-$V.vpk.sha256)\`"

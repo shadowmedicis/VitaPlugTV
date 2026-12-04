@@ -1,4 +1,4 @@
-VitaPlugTV 1.0.0 autotest (core 0.1.0-dev)
+VitaPlugTV 1.2.0 autotest (core 0.1.0-dev)
 language french=1, ARM 444 / bus 222 / GPU 222 MHz, dumps found 0 in ux0:data/vitaplugtv_autotest/roms
 [SHOT] 01-splash (screen 0)
 [PASS] splash -> accueil (attendu 1, obtenu 1)
@@ -70,7 +70,7 @@ language french=1, ARM 444 / bus 222 / GPU 222 MHz, dumps found 0 in ux0:data/vi
 [PASS] retour fiche (attendu 3, obtenu 3)
 [KEY]  Lancer (screen 3)
 [PASS] fiche -> jeu (attendu 6, obtenu 6)
-[PASS] test card: self test 0x600D: 600d, vblank IRQs 341, 49.2 fps
+[PASS] test card: self test 0x600D: 600d, vblank IRQs 341, 53.8 fps
 [PASS] fichier écrit : ux0:data/vitaplugtv_autotest/artwork/vptv_testcard/title.png
 [SHOT] 06-play (screen 6)
 [PAD]  L+R+START
@@ -114,7 +114,7 @@ language french=1, ARM 444 / bus 222 / GPU 222 MHz, dumps found 0 in ux0:data/vi
 [KEY]  retour (screen 8)
 [PASS] video frame 120: e71a5888 (desktop golden e71a5888)
 [PASS] audio A+RIGHT 30 frames: 453a3bde (desktop golden 453a3bde)
-headless speed: 120 frames in 3331.8 ms = 27.76 ms/frame at 444 MHz (Vita3K timings are not representative of the console)
+headless speed: 120 frames in 3138.3 ms = 26.15 ms/frame at 444 MHz (Vita3K timings are not representative of the console)
 [PASS] hardware test video frame 60: c8ab9fc7 (desktop golden c8ab9fc7)
 [PASS] hardware test audio 60 frames: 2f63d490 (desktop golden 2f63d490)
 RESULT: 36 pass, 0 fail

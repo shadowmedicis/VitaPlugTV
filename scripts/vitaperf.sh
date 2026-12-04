@@ -27,9 +27,9 @@ set -e
 gcc -O2 -shared -fPIC $(pkg-config --cflags glib-2.0) -o /tmp/count.so tests/perf/count_plugin.c
 # same CPU settings as the VPK core (VitaSDK: cortex-a9 tuning, NEON, hard float; core in ARM mode)
 arm-linux-gnueabihf-gcc -O3 -DNDEBUG -mcpu=cortex-a9 -mfpu=neon -mfloat-abi=hard -marm -ffp-contract=off -fno-fast-math -w $PERF_CFLAGS \
-  -Isrc/emu/api -o /tmp/vita_bench tests/perf/vita_bench.c src/emu/api/vptv.c src/emu/cpu/unsp/unsp.c \
+  -Isrc/emu/api -o /tmp/vita_bench tests/perf/vita_bench.c src/emu/api/vptv.c src/emu/cpu/unsp/unsp.c src/emu/cpu/unsp/unsp_ram1000.c \
   src/emu/machine/spg2xx/spg2xx.c src/emu/machine/spg2xx/spg2xx_io.c src/emu/machine/spg2xx/spg2xx_sysdma.c \
-  src/emu/machine/i2cmem.c src/emu/machine/spg243/jakks_gkr.c src/emu/video/spg2xx_video.c src/emu/video/spg_renderer.c \
+  src/emu/machine/i2cmem.c src/emu/machine/eeprom93.c src/emu/machine/spg243/jakks_gkr.c src/emu/video/spg2xx_video.c src/emu/video/spg_renderer.c src/emu/video/spg110_video.c \
   src/emu/audio/spg2xx_audio.c third_party/rebox/zip.c -static -lz -lm
 for phase in emu draw; do
   qemu-arm -plugin /tmp/count.so,out=build-perf/'"$NAME"'.$phase.txt,profile=1 \

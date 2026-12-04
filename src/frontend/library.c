@@ -243,21 +243,34 @@ static void base_name(const char *file, char *out, size_t size)
 		*dot = 0;
 }
 
-typedef struct { Library *lib; } ScanCtx;
+typedef struct { Library *lib; const char *sub; } ScanCtx;
 
 static int scan_cb(void *user, const char *name, int is_dir)
 {
 	ScanCtx *ctx = (ScanCtx *)user;
 	Library *lib = ctx->lib;
-	if (is_dir || lib->count >= LIB_MAX - 2)   /* room for the two built-in test programs */
+	if (lib->count >= LIB_MAX - 2)   /* room for the two built-in test programs */
 		return 0;
+	if (is_dir) {
+		/* one level of folders (e.g. roms/<collection>/): their dumps are listed too */
+		if (!ctx->sub && name[0] != '.') {
+			char sub[300];
+			snprintf(sub, sizeof(sub), "%s/%s", lib->dir, name);
+			ScanCtx sc = { lib, name };
+			plat_list_dir(sub, scan_cb, &sc);
+		}
+		return 0;
+	}
 	const int is_zip = ends_with(name, ".zip");
 	if (!is_zip && !dump_name(name))
 		return 0;
 	Game *g = &lib->games[lib->count];
 	memset(g, 0, sizeof(*g));
 	snprintf(g->file, sizeof(g->file), "%s", name);
-	snprintf(g->path, sizeof(g->path), "%s/%s", lib->dir, name);
+	if (ctx->sub)
+		snprintf(g->path, sizeof(g->path), "%s/%s/%s", lib->dir, ctx->sub, name);
+	else
+		snprintf(g->path, sizeof(g->path), "%s/%s", lib->dir, name);
 	char inner[128] = "";
 	int r;
 	const long fsize = plat_file_size(g->path);
@@ -351,7 +364,7 @@ void lib_scan(Library *lib, const char *dir)
 		meta_free(&lib->games[i].meta);
 	memset(lib, 0, sizeof(*lib));
 	snprintf(lib->dir, sizeof(lib->dir), "%s", dir);
-	ScanCtx ctx = { lib };
+	ScanCtx ctx = { lib, NULL };
 	const uint64_t t0 = plat_time_us();
 	cache_load();
 	if (plat_list_dir(dir, scan_cb, &ctx) < 0)

@@ -44,7 +44,7 @@ void spg_video_reset(Spg2xx *m)
 /* screen_device::time_until_pos(vpos, hpos) for a 320x262 screen */
 static void arm_screenpos(Spg2xx *m)
 {
-	const uint64_t frame_q = SPG_Q16(SPG_FRAME_CYCLES);
+	const uint64_t frame_q = SPG_Q16(m->frame_cycles);
 	const uint64_t now = spg_time(m);
 	uint64_t target = m->st.frame_start + (frame_q * V.regs[0x36]) / SPG_LINES
 		+ (frame_q * (uint64_t)(V.regs[0x37] << 1)) / ((uint64_t)SPG_LINES * SPG_SCREEN_W);

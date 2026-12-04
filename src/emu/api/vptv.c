@@ -53,11 +53,14 @@ static void desc_of(const GkrProfile *p, VptvMachineDesc *d)
 	memset(d, 0, sizeof(*d));
 	snprintf(d->id, sizeof(d->id), "%s", p->id);
 	snprintf(d->short_name, sizeof(d->short_name), "%s", p->short_name);
-	snprintf(d->soc, sizeof(d->soc), "SunPlus SPG24x (SPG243 / QL8041)");
+	snprintf(d->soc, sizeof(d->soc), p->soc == 110 ? "SunPlus SPG110 (PA7801)" : "SunPlus SPG24x (SPG243 / QL8041)");
 	snprintf(d->source, sizeof(d->source), "%s", p->source);
 	d->map_words = p->map_mask + 1;
-	d->has_eeprom = p->i2c;
-	d->has_analog = p->adc[0] || p->adc[1] || p->adc[2] || p->adc[3];
+	d->has_eeprom = p->i2c || p->e93;
+	d->has_analog = 0;
+	for (int i = 0; i < 4; i++)
+		if (p->adc[i] == GKR_ADC_X || p->adc[i] == GKR_ADC_Y || p->adc[i] == GKR_ADC_PLUNGER)
+			d->has_analog = 1;
 }
 
 static void build_desc(void)
@@ -171,6 +174,7 @@ void vptv_destroy(VptvMachine *m)
 		spg_xram_release(m->spg.rq->xram_cur);
 	}
 	free(m->spg.rq);
+	spg110_free_scratch(&m->spg);
 	free(m->xram);
 	free(m->rom);
 	free(m);
@@ -187,7 +191,14 @@ static void attach(VptvMachine *m)
 {
 	SpgBoardHooks hooks;
 	gkr_init(&m->board, &m->profile, &hooks);
+	m->board.spg = &m->spg;
 	spg2xx_init(&m->spg, m->rom, m->rom_words, m->board.profile->map_mask, &hooks);
+	if (m->board.profile->soc == 110)
+		spg2xx_set_soc110(&m->spg);
+	if (m->board.profile->pal)
+		spg2xx_set_pal(&m->spg, 1);
+	if (m->board.profile->soc == 280)
+		spg2xx_set_sprite_max(&m->spg, 64);
 	free(m->xram);
 	m->xram = NULL;
 	m->xram_words = 0;
@@ -419,6 +430,10 @@ uint8_t *vptv_nvram(VptvMachine *m, size_t *size)
 		if (size) *size = (size_t)m->xram_words * 2;
 		return (uint8_t *)m->xram;
 	}
+	if (m && m->board.profile && m->board.profile->e93) {   /* 93C66: 16-bit cells, little endian */
+		if (size) *size = eeprom93_size(&m->board.st.e93);
+		return m->board.st.e93.data;
+	}
 	if (!m || !m->board.profile || !m->board.profile->i2c) {
 		if (size) *size = 0;
 		return NULL;
@@ -431,9 +446,13 @@ int vptv_nvram_dirty(VptvMachine *m, int clear)
 {
 	if (!m)
 		return 0;
-	const int d = m->xram ? m->spg.xram_dirty : m->board.st.eeprom.dirty;
+	const int e93 = m->board.profile && m->board.profile->e93;
+	const int d = m->xram ? m->spg.xram_dirty : e93 ? m->board.st.e93.dirty : m->board.st.eeprom.dirty;
 	if (clear) {
-		m->board.st.eeprom.dirty = 0;
+		if (e93)
+			m->board.st.e93.dirty = 0;
+		else
+			m->board.st.eeprom.dirty = 0;
 		m->spg.xram_dirty = 0;
 	}
 	return d;
@@ -578,6 +597,7 @@ VptvRender *vptv_render_create(const VptvMachine *m)
 	r->ctx.rom_mask = m->spg.rom_mask;
 	r->ctx.map_mask = m->spg.map_mask;
 	r->ctx.xram_base = m->spg.xram_base;   /* contents come with each job */
+	r->ctx.soc110 = m->spg.soc110;
 	spg_renderer_init_tables(&r->ctx);
 	return r;
 }
@@ -593,8 +613,10 @@ static void render_release_jobs(VptvRender *r)
 
 void vptv_render_destroy(VptvRender *r)
 {
-	if (r)
+	if (r) {
 		render_release_jobs(r);
+		spg110_free_scratch(&r->ctx);
+	}
 	free(r);
 }
 

@@ -449,6 +449,10 @@ void spg_renderer_draw_line(Spg2xx *m, int scanline)
 
 void spg_renderer_draw_range(Spg2xx *m, int from, int to)
 {
+	if (m->soc110) {
+		spg110_draw_range(m, from, to);
+		return;
+	}
 	draw_lines(m, from, to);
 }
 

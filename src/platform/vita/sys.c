@@ -448,7 +448,7 @@ static int worker_main(SceSize args, void *argp)
 	return 0;
 }
 
-PlatWorker *plat_worker_start(const char *name, int core, void (*fn)(void *arg), void *arg)
+PlatWorker *plat_worker_start_stack(const char *name, int core, int stack, void (*fn)(void *arg), void *arg)
 {
 	PlatWorker *w = (PlatWorker *)calloc(1, sizeof(PlatWorker));
 	if (!w)
@@ -458,7 +458,7 @@ PlatWorker *plat_worker_start(const char *name, int core, void (*fn)(void *arg),
 	w->go = sceKernelCreateSema("vptv_go", 0, 0, 1, NULL);
 	w->done = sceKernelCreateSema("vptv_done", 0, 0, 1, NULL);
 	/* the main thread (emulation + display) stays on core 0 */
-	w->thread = sceKernelCreateThread(name, worker_main, core == 0 ? 0x10000110 : 0x10000100, 0x10000, 0,
+	w->thread = sceKernelCreateThread(name, worker_main, core == 0 ? 0x10000110 : 0x10000100, stack, 0,
 		core == 0 ? SCE_KERNEL_CPU_MASK_USER_0 : core == 2 ? SCE_KERNEL_CPU_MASK_USER_2 : SCE_KERNEL_CPU_MASK_USER_1, NULL);
 	if (w->go < 0 || w->done < 0 || w->thread < 0) {
 		plat_log(LOG_ERROR, "worker %s: cannot start (%08x)", name, (unsigned)w->thread);
@@ -468,6 +468,11 @@ PlatWorker *plat_worker_start(const char *name, int core, void (*fn)(void *arg),
 	sceKernelStartThread(w->thread, sizeof(w), &w);
 	plat_log(LOG_INFO, "worker %s started on core %d", name, core);
 	return w;
+}
+
+PlatWorker *plat_worker_start(const char *name, int core, void (*fn)(void *arg), void *arg)
+{
+	return plat_worker_start_stack(name, core, 0x10000, fn, arg);
 }
 
 void plat_worker_kick(PlatWorker *w)

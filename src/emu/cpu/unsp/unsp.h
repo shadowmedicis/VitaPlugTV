@@ -109,6 +109,8 @@ void unsp_set_fast_memory(UnspCpu *c, const uint16_t *rom, uint32_t rom_mask, co
 /* Runs at least `cycles` cycles (the overshoot is carried to the next call).
  * Returns the cycles consumed by this call. */
 int  unsp_execute(UnspCpu *c, int cycles);
+/* the same with 0x1000 words of direct work RAM instead of 0x2800 (SPG110 memory map) */
+int  unsp_execute_ram1000(UnspCpu *c, int cycles);
 /* Cycles consumed so far in the current unsp_execute slice (for timing reads during execution). */
 int  unsp_slice_elapsed(const UnspCpu *c);
 void unsp_set_line(UnspCpu *c, int line, int state);

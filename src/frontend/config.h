@@ -34,6 +34,8 @@ typedef struct {
 	int frameskip;
 	int overlay;          /* diagnostic overlay in game */
 	char last_game[64];
+	int update_auto;      /* look for a new release on GitHub at start (1, default) */
+	char update_skip[16]; /* version the user chose to skip ("" = none) */
 } GlobalCfg;
 
 /* per game: -1 = follow the global value */

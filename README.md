@@ -15,10 +15,10 @@ Developed by **shadowmedicis** · GPL-3.0-or-later · English / French interface
 
 ## Features
 
-- **Accurate core**: a C port of MAME's u'nSP CPU and SPG2xx devices (video, sound, timers, DMA,
-  I2C EEPROM), verified with golden hashes and MAME-derived drivers.
-- **72 games recognised out of the box** from MAME data (Game-Key Ready, JAKKS TV Games, Radica,
-  Sharp Cookie...), 18 SPG110 games listed as not yet emulated. Unknown dumps start on a generic profile.
+- **Accurate core**: a C port of MAME's u'nSP CPU and of two SunPlus SoCs, the SPG24x and the
+  older SPG110 (video, sound, timers, DMA, I2C EEPROM), verified with golden hashes and MAME-derived drivers.
+- **107 games recognised out of the box** from MAME data (Game-Key Ready, JAKKS TV Games, Radica,
+  Sharp Cookie, SPG110 JAKKS and Conny units...). Unknown dumps start on a generic profile.
 - **Full speed on a stock Vita**: the clocks are never raised. CPU + sound on one core, drawing on the
   two others, audio-paced timing, bit-identical optimisations (`docs/PERFORMANCE.md`).
 - **Made for the Vita**: big touch tiles, touch everywhere (library, settings, pause), French or
@@ -28,16 +28,21 @@ Developed by **shadowmedicis** · GPL-3.0-or-later · English / French interface
 - **Library**: covers, game sheets, favourites, search, filters; info packs and the app's own captures.
 - **Per-game settings**: aspect ratio (4:3, full, pixel x2), filter, frame skip, button mapping,
   machine profile.
+- **Updates like a PlayStation Store app**: at start (Wi-Fi on), VitaPlugTV looks for a new release
+  on GitHub and offers it with its release notes; *Update* downloads it, checks its SHA-256,
+  installs it and restarts. Settings > Updates (automatic / manual), About > △ to check now.
 
 ## Installation
 
 1. Install the VPK: copy `VitaPlugTV-x.y.z.vpk` to the Vita and install it with **VitaShell**
    (requires a Vita running HENkaku / Ensō).
-2. Launch VitaPlugTV once: it creates `ux0:data/vitaplugtv/`.
+2. Launch VitaPlugTV once: it creates `ux0:data/vitaplugtv/`. Later versions install from the app
+   itself (see Updates below); installing a newer VPK with VitaShell still works.
 3. Put your dumps anywhere on the memory card (or USB/SD2Vita), open **Import** and select them:
    they are copied into `ux0:data/vitaplugtv/roms/` and identified. You can also copy them there
    directly (USB / FTP) and open the Library.
-   Accepted: MAME-style `.bin` / `.zip` / `.u1`...`.u5` dumps (16-bit word ROM images, 128 KiB to 8 MiB).
+   Accepted: MAME-style `.bin` / `.rom` / `.zip` / `.u1`...`.u99` dumps (16-bit word ROM images, 128 KiB
+   to 8 MiB).
 4. Pick the game in the **Library** and press **Launch**.
 
 ### Controls (default)
@@ -63,15 +68,28 @@ Every footer hint is also a touch button. Mapping and pause combination can be c
 | `ux0:data/vitaplugtv/artwork/<game>/` | info packs and captures |
 | `ux0:data/vitaplugtv/logs/` | `session.log`, diagnostics exports |
 
+
+## Updates
+
+VitaPlugTV checks `https://api.github.com/repos/shadowmedicis/VitaPlugTV/releases/latest` when it
+starts (only with Wi-Fi on; the request carries no personal data, the user agent is `VitaPlugTV/x.y.z`).
+When a newer version exists, a window shows its release notes with **Update**, **Later** and **Skip this
+version**. *Update* downloads the release VPK to `ux0:data/vitaplugtv/update/`, checks it against the
+`.vpk.sha256` published with the release, unpacks it for the console's package installer and restarts
+through a small helper app (*VitaPlugTV Updater*, `VPTVUPDAT`), which installs the new version and
+starts VitaPlugTV again; VitaPlugTV then removes the helper. Games, saves and settings are kept.
+Requires *Enable Unsafe Homebrew* in the HENkaku settings (as VitaShell's own updater).
+
 ## Compatibility
 
 Tested (boot to menus and gameplay, 5 minutes of random play with save-state replay checks):
 The Batman, Cinderella, Deal or No Deal, Disney-Pixar Classics, Jeopardy!, Mortal Kombat,
 Sleeping Beauty, Spider-Man (GKR), Spider-Man 3, Star Wars: Revenge of the Sith (and prototype),
-Star Wars: Original Trilogy, Superman, WALL-E. Details: `docs/COMPATIBILITY.md`.
+Star Wars: Original Trilogy, Superman, WALL-E; on the SPG110 (1.1.0): Classic Arcade Pinball and the
+two older Spider-Man units. Details: `docs/COMPATIBILITY.md`.
 
-Not yet supported: SPG110 games (Classic Arcade Pinball, older Spider-Man...), SPG28x / GPL16x and
-other SoCs, boards with special peripherals (camera, light gun, wireless pads).
+Not yet supported: SPG28x / GPL16x and other SoCs, boards with special peripherals (camera, light gun,
+wireless pads), two-chip SPG110 sets. MAME lists every SPG110 game as imperfect; VitaPlugTV follows it.
 
 ## Building
 
@@ -105,6 +123,7 @@ core API vptv.h                                   src/emu/api
  ├ u'nSP CPU interpreter (MAME port)              src/emu/cpu/unsp
  ├ SPG24x SoC: bus, IRQ, timers, DMA, scheduler   src/emu/machine/spg2xx
  ├ PPU + scanline renderer                        src/emu/video
+ ├ SPG110: memory map, video DMA, HSL palette     src/emu/video/spg110_video.c
  ├ SPU (16 channels, ADPCM)                       src/emu/audio
  └ boards: JAKKS GKR, generic SPG24x, EEPROM      src/emu/machine/spg243, i2cmem
 platform: vita2d/GXM, SceAudioOut, SceCtrl/Touch  src/platform/vita

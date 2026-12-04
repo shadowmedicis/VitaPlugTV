@@ -141,8 +141,10 @@ static int16_t ima_clock(SpgImaAdpcm *s, uint8_t nibble)
 
 static inline int chan_status(Spg2xx *m, int c) { return (A.ctrl_regs[AUDIO_CHANNEL_STATUS] >> c) & 1; }
 static inline uint16_t tone_mode(Spg2xx *m, int c) { return (CH(c, AUDIO_MODE) & AUDIO_TONE_MODE_MASK) >> AUDIO_TONE_MODE_SHIFT; }
-static inline int bit16(Spg2xx *m, int c) { return (CH(c, AUDIO_MODE) & AUDIO_16M_MASK) ? 1 : 0; }
-static inline int adpcm_bit(Spg2xx *m, int c) { return (CH(c, AUDIO_MODE) & AUDIO_ADPCM_MASK) ? 1 : 0; }
+/* spg110_audio_device: get_16bit_bit() = 1, get_adpcm_bit() = 0, get_phase() = channel register 0xe.
+ * s110 is a constant in each copy of the sample path (spg_audio_tick picks the copy once per tick) */
+static inline int bit16(Spg2xx *m, int c, const int s110) { return (s110 || (CH(c, AUDIO_MODE) & AUDIO_16M_MASK)) ? 1 : 0; }
+static inline int adpcm_bit(Spg2xx *m, int c, const int s110) { return (!s110 && (CH(c, AUDIO_MODE) & AUDIO_ADPCM_MASK)) ? 1 : 0; }
 static inline int adpcm36_bit(Spg2xx *m, int c) { return (CH(c, AUDIO_ADPCM_SEL) & AUDIO_ADPCM36_MASK) ? 1 : 0; }
 static inline uint16_t get_volume(Spg2xx *m, int c) { return CH(c, AUDIO_PAN_VOL) & AUDIO_VOLUME_MASK; }
 static inline uint16_t get_pan(Spg2xx *m, int c) { return (CH(c, AUDIO_PAN_VOL) & AUDIO_PAN_MASK) >> AUDIO_PAN_SHIFT; }
@@ -164,7 +166,12 @@ static inline uint16_t env_addr_high(Spg2xx *m, int c) { return CH(c, AUDIO_ENVE
 static inline uint16_t env_eaoffset(Spg2xx *m, int c) { return CH(c, AUDIO_ENVELOPE_LOOP_CTRL) & AUDIO_EAOFFSET_MASK; }
 static inline uint16_t rampdown_offset(Spg2xx *m, int c) { return (CH(c, AUDIO_ENVELOPE_LOOP_CTRL) & AUDIO_RAMPDOWN_OFFSET_MASK) >> AUDIO_RAMPDOWN_OFFSET_SHIFT; }
 static inline uint16_t rampdown_clock(Spg2xx *m, int c) { return PH(c, AUDIO_RAMP_DOWN_CLOCK) & AUDIO_RAMP_DOWN_CLOCK_MASK; }
-static inline uint32_t get_phase(Spg2xx *m, int c) { return ((uint32_t)(PH(c, AUDIO_PHASE_HIGH) & AUDIO_PHASE_HIGH_MASK) << 16) | PH(c, AUDIO_PHASE); }
+static inline uint32_t get_phase(Spg2xx *m, int c)
+{
+	if (m->soc110)
+		return CH(c, 0xe);
+	return ((uint32_t)(PH(c, AUDIO_PHASE_HIGH) & AUDIO_PHASE_HIGH_MASK) << 16) | PH(c, AUDIO_PHASE);
+}
 static inline uint32_t wave_addr(Spg2xx *m, int c) { return ((uint32_t)(CH(c, AUDIO_MODE) & AUDIO_WADDR_HIGH_MASK) << 16) | CH(c, AUDIO_WAVE_ADDR); }
 static inline uint32_t loop_addr(Spg2xx *m, int c) { return ((uint32_t)((CH(c, AUDIO_MODE) & AUDIO_LADDR_HIGH_MASK) >> AUDIO_LADDR_HIGH_SHIFT) << 16) | CH(c, AUDIO_LOOP_ADDR); }
 static inline uint32_t env_addr(Spg2xx *m, int c) { return ((uint32_t)env_addr_high(m, c) << 16) | CH(c, AUDIO_ENVELOPE_ADDR); }
@@ -198,9 +205,9 @@ static inline uint32_t envclk_frame_count(Spg2xx *m, int c) { return s_envclk_fr
 
 static void check_irqs(Spg2xx *m, uint16_t changed)
 {
-	if (changed & (AUDIO_BIS_MASK | AUDIO_BIE_MASK)) { /* Beat IRQ -> audioirq_w -> IRQ4 */
+	if (changed & (AUDIO_BIS_MASK | AUDIO_BIE_MASK)) { /* Beat IRQ -> audioirq_w -> IRQ4 (SPG110: FIQ) */
 		const int on = (A.ctrl_regs[AUDIO_BEAT_COUNT] & (AUDIO_BIS_MASK | AUDIO_BIE_MASK)) == (AUDIO_BIS_MASK | AUDIO_BIE_MASK);
-		spg_irq(m, UNSP_IRQ4_LINE, on);
+		spg_irq(m, m->soc110 ? UNSP_FIQ_LINE : UNSP_IRQ4_LINE, on);
 	}
 }
 
@@ -209,7 +216,8 @@ void spg_audio_chirq(Spg2xx *m, int channel)
 	/* irq_tick -> channel_irq_callback -> audiochirq_w -> FIQ */
 	if (!((A.ctrl_regs[AUDIO_CHANNEL_FIQ_STATUS] >> channel) & 1)) {
 		A.ctrl_regs[AUDIO_CHANNEL_FIQ_STATUS] |= (uint16_t)(1 << channel);
-		spg_irq(m, UNSP_FIQ_LINE, 1);
+		if (!m->soc110)   /* spg110_device does not bind the channel IRQ callback */
+			spg_irq(m, UNSP_FIQ_LINE, 1);
 	}
 }
 
@@ -217,7 +225,10 @@ void spg_audio_chirq(Spg2xx *m, int channel)
 
 static void start_channel(Spg2xx *m, int c)
 {
-	if ((A.ctrl_regs[AUDIO_CHANNEL_FIQ_ENABLE] >> c) & 1) {
+	if (m->soc110 && c >= 8) {
+		/* SPG110: registers 0x3000-0x307f reach channels 0-7 only; the rate of 8-15 stays 0, so
+		 * MAME never runs their timer (from_hz(0)); slot 15 serves the video DMA */
+	} else if ((A.ctrl_regs[AUDIO_CHANNEL_FIQ_ENABLE] >> c) & 1) {
 		const uint64_t p = spg_hz_to_q16(A.channel_rate[c]);
 		if (p)
 			spg_timer_start(m, SPG_EV_CHIRQ0 + c, p, p);
@@ -242,7 +253,8 @@ static void stop_channel(Spg2xx *m, int c)
 	CH(c, AUDIO_MODE) &= ~AUDIO_ADPCM_MASK;
 	A.ctrl_regs[AUDIO_CHANNEL_TONE_RELEASE] &= ~(1 << c);
 	A.ctrl_regs[AUDIO_ENV_RAMP_DOWN] &= ~(1 << c);
-	spg_timer_stop(m, SPG_EV_CHIRQ0 + c);
+	if (!(m->soc110 && c >= 8))
+		spg_timer_stop(m, SPG_EV_CHIRQ0 + c);
 }
 
 static void loop_channel(Spg2xx *m, int c)
@@ -265,7 +277,7 @@ static uint16_t decode_adpcm36_nybble(Spg2xx *m, int c, uint8_t data)
 	return (uint16_t)sdata ^ 0x8000;
 }
 
-static int fetch_sample(Spg2xx *m, int c)
+static int fetch_sample(Spg2xx *m, int c, const int s110)
 {
 	CH(c, AUDIO_WAVE_DATA_PREV) = CH(c, AUDIO_WAVE_DATA);
 	const uint16_t tm = tone_mode(m, c);
@@ -278,7 +290,7 @@ static int fetch_sample(Spg2xx *m, int c)
 
 	uint16_t raw_sample = tm ? read_space(m, wave_addr(m, c)) : CH(c, AUDIO_WAVE_DATA);
 
-	if (adpcm_bit(m, c) || adpcm36_bit(m, c)) {
+	if (adpcm_bit(m, c, s110) || adpcm36_bit(m, c)) {
 		if (tm != 0 && raw_sample == 0xffff) {
 			if (tm == AUDIO_TONE_MODE_HW_ONESHOT) {
 				A.sample_count[c] = 0;
@@ -299,7 +311,7 @@ static int fetch_sample(Spg2xx *m, int c)
 				CH(c, AUDIO_WAVE_DATA) = (uint16_t)ima_clock(&A.adpcm[c], adpcm_sample) ^ 0x8000;
 		}
 		A.sample_count[c]++;
-	} else if (bit16(m, c)) {
+	} else if (bit16(m, c, s110)) {
 		if (tm != 0 && raw_sample == 0xffff) {
 			if (tm == AUDIO_TONE_MODE_HW_ONESHOT) {
 				A.sample_count[c] = 0;
@@ -337,7 +349,7 @@ static int fetch_sample(Spg2xx *m, int c)
 	return 1;
 }
 
-static int advance_channel(Spg2xx *m, int c)
+static int advance_channel(Spg2xx *m, int c, const int s110)
 {
 	A.channel_rate_accum[c] += A.channel_rate[c];
 	uint32_t samples_to_advance = 0;
@@ -350,10 +362,10 @@ static int advance_channel(Spg2xx *m, int c)
 
 	int playing = 1;
 	for (uint32_t s = 0; s < samples_to_advance; s++) {
-		playing = fetch_sample(m, c);
+		playing = fetch_sample(m, c, s110);
 		if (!playing)
 			break;
-		if (adpcm_bit(m, c) || adpcm36_bit(m, c)) {
+		if (adpcm_bit(m, c, s110) || adpcm36_bit(m, c)) {
 			A.sample_shift[c] += 4;
 			if (A.sample_shift[c] >= 16) {
 				A.sample_shift[c] = 0;
@@ -361,7 +373,7 @@ static int advance_channel(Spg2xx *m, int c)
 				if (adpcm36_bit(m, c))
 					A.adpcm36[c].remaining--;
 			}
-		} else if (bit16(m, c)) {
+		} else if (bit16(m, c, s110)) {
 			inc_wave_addr(m, c);
 		} else {
 			A.sample_shift[c] += 8;
@@ -467,7 +479,7 @@ static void beat_tick(Spg2xx *m)
 	}
 }
 
-static void stream_sample(Spg2xx *m)
+static inline __attribute__((always_inline)) void stream_sample(Spg2xx *m, const int s110)
 {
 	/* sound_stream_update, one sample */
 	int32_t left_total = 0, right_total = 0;
@@ -475,7 +487,7 @@ static void stream_sample(Spg2xx *m)
 	 * so this visits exactly the channels the 16-way loop of MAME would */
 	for (uint32_t live = A.ctrl_regs[AUDIO_CHANNEL_STATUS] & 0xffff; live; live &= live - 1) {
 		const int c = __builtin_ctz(live);
-		if (advance_channel(m, c)) {
+		if (advance_channel(m, c, s110)) {
 			int32_t sample = (int16_t)(CH(c, AUDIO_WAVE_DATA) ^ 0x8000);
 			if (!(A.ctrl_regs[AUDIO_CONTROL] & AUDIO_CONTROL_NOINT_MASK)) {
 				int32_t prev_sample = (int16_t)(CH(c, AUDIO_WAVE_DATA_PREV) ^ 0x8000);
@@ -521,7 +533,10 @@ static void stream_sample(Spg2xx *m)
 	if (A.ctrl_regs[AUDIO_WAVE_IN_R])
 		right_total += (int32_t)(A.ctrl_regs[AUDIO_WAVE_IN_R] - 0x8000);
 
-	switch (vol_sel(m)) {
+	/* SPG110 (VitaPlugTV, not in MAME): the games write 0x000f to the control register (volume select 0,
+	 * 1/16 on the SPG24x) and come out ~20 dB below the SPG24x games; MAME's volume select is itself a
+	 * guess ("hack it for now"). The SPG110 output uses the 1/4 scale. */
+	switch (s110 ? 1 : vol_sel(m)) {
 	case 0: left_total >>= 4; right_total >>= 4; break; /* 1/16 */
 	case 1: case 2: case 3:                             /* 1/4, 1, 2 ("hack it for now" in MAME) */
 		left_total >>= 2; right_total >>= 2; break;
@@ -539,7 +554,10 @@ static void stream_sample(Spg2xx *m)
 
 void spg_audio_tick(Spg2xx *m)
 {
-	stream_sample(m);
+	if (m->soc110)
+		stream_sample(m, 1);
+	else
+		stream_sample(m, 0);
 	beat_tick(m);
 }
 
@@ -568,6 +586,13 @@ uint16_t spg_audio_ctrl_r(Spg2xx *m, uint32_t offset) { return A.ctrl_regs[offse
 void spg_audio_w(Spg2xx *m, uint32_t offset, uint16_t data)
 {
 	offset &= 0x1ff;
+	if (m->soc110 && (offset & AUDIO_CHAN_OFFSET_MASK) == 0x0e) {   /* spg110_audio_device::audio_w: phase */
+		const int c = (offset & 0x00f0) >> 4;
+		A.regs[offset] = data;
+		A.channel_rate[c] = ((double)get_phase(m, c) * 140625.0 * 2.0) / (double)(1 << 19);
+		A.channel_rate_accum[c] = 0.0;
+		return;
+	}
 	switch (offset & AUDIO_CHAN_OFFSET_MASK) {
 	case AUDIO_PAN_VOL: A.regs[offset] = data & AUDIO_PAN_VOL_MASK; break;
 	case AUDIO_ENVELOPE_DATA: A.regs[offset] = data & AUDIO_ENVELOPE_DATA_MASK; break;
@@ -605,7 +630,13 @@ void spg_audio_ctrl_w(Spg2xx *m, uint32_t offset, uint16_t data)
 	case AUDIO_CHANNEL_ENABLE: {
 		const uint16_t old = A.ctrl_regs[offset];
 		A.ctrl_regs[offset] = data;
-		const uint16_t changed = old ^ A.ctrl_regs[offset];
+		uint16_t changed = old ^ A.ctrl_regs[offset];
+		/* SPG110 (VitaPlugTV, not in MAME): writing 1 starts an idle channel even if its enable bit was
+		 * already set. The games end every sound as a one-shot that leaves the bit at 1, then write
+		 * the bit again for the next sound (Spider-Man, Classic Arcade Pinball): with MAME's edge rule
+		 * they only play their first sounds. */
+		if (m->soc110)
+			changed |= data & (uint16_t)~A.ctrl_regs[AUDIO_CHANNEL_STATUS] & 0x00ff;
 		for (int ch = 0; ch < 16; ch++) {
 			const uint16_t mask = (uint16_t)(1 << ch);
 			if (!(changed & mask))

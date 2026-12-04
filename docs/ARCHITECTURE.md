@@ -36,8 +36,10 @@ build run the very same sources, and must produce the same bytes (golden hashes)
 | System DMA | `machine/spg2xx/spg2xx_sysdma.c` | MAME |
 | PPU registers + scanline renderer | `video/spg2xx_video.c`, `video/spg_renderer.c` | MAME `spg2xx_video.cpp`, `spg_renderer.cpp` |
 | SPU | `audio/spg2xx_audio.c` | MAME `spg2xx_audio.cpp`, `imaadpcm.cpp` |
-| I2C EEPROM 24C04 / 24C16 | `machine/i2cmem.c` | MAME `i2cmem.cpp` |
+| I2C EEPROM 24C02 / 24C04 / 24C08 / 24C16 | `machine/i2cmem.c` | MAME `i2cmem.cpp` |
+| Serial EEPROM 93C66 | `machine/eeprom93.c` | MAME `eepromser.cpp`, `eeprom.cpp` |
 | Board (JAKKS GKR and generic SPG24x) | `machine/spg243/jakks_gkr.c` | MAME `spg2xx_jakks_gkr.cpp`, `spg2xx_jakks.cpp`, `spg2xx.cpp` |
+| SPG110 SoC: memory map, video, video DMA | `video/spg110_video.c` | MAME `spg110.cpp`, `spg110_video.cpp` (BSD-3) |
 
 ### Memory model
 The u'nSP is **word addressed** (16-bit words, 22-bit addresses). ROM dumps are MAME
@@ -45,6 +47,21 @@ The u'nSP is **word addressed** (16-bit words, 22-bit addresses). ROM dumps are 
 `0x2800-0x28ff`, scroll/palette/sprite RAM `0x2900-0x2fff`, SPU `0x3000-0x37ff`, I/O `0x3d00-0x3dff`,
 DMA `0x3e00`, ROM from `0x4000` decoded by the board mask (1M/2M/4M words), optional battery RAM at the
 top (`xram=`, Mortal Kombat).
+
+### SPG110 (since 1.1.0)
+The older SunPlus SPG110 (`soc=110` in a driver spec) shares the CPU, the I/O block (moved to `0x3200`),
+the timers and most of the SPU with the SPG24x. What differs is ported from MAME's `spg110*.cpp`:
+- memory map: work RAM `0x0000-0x0fff`, video registers `0x2000-0x20ff`, row scroll / compression
+  tables `0x2100-0x22ff`, SPU `0x3000-0x307f` + control `0x3100`, I/O `0x3200`;
+- IRQ routing: video IRQ0, timers IRQ3, UART/ADC and external IRQ4, high-frequency timer IRQ5,
+  TMB / key IRQ6, SPU beat on the FIQ; SPU channels 0-7 only, phase in channel register `0xe`,
+  16-bit PCM;
+- a different video chip: its own memory (tile maps, sprite tables, a 256-entry HSL palette converted
+  with MAME's calibration table) filled by a video DMA with a busy flag, two tile pages and 256
+  sprites drawn per scanline in MAME's priority order.
+The video memory and registers live in parts of `SpgState` the SPG110 map never uses, so save states,
+the async drawing jobs and the existing SPG24x formats are unchanged. The interpreter is compiled
+twice (`unsp.c`, `unsp_ram1000.c`) so that each SoC's work-RAM limit is a constant.
 
 ### Scheduling
 One deterministic clock in Q16 CPU cycles (27 MHz SPG24X, 450 000 cycles per 60 Hz frame). Every
@@ -55,7 +72,7 @@ timer is armed inside it, as MAME aborts its timeslice.
 ### Machine profiles / drivers
 A board is a `gkr:` spec string (`docs/DRIVERS.md`): memory map, EEPROM, controller bits, port idle
 values, ADC channels, board RAM. Four profiles are built in; `drivers/*.ini` (generated from MAME by
-`tools/mame2driver`) add 72 SPG24x sets, plus 18 SPG110 sets listed as not emulated. Dumps are
+`tools/mame2driver`) add 89 SPG24x / SPG28x sets (PAL units at 50 Hz) and 18 SPG110 sets. Dumps are
 identified by CRC32; an unknown dump starts on a generic profile.
 
 ## 2. Performance techniques (all bit-identical)
@@ -104,6 +121,8 @@ clocks are never changed (stock ARM 333 MHz).
 | Threads | 2 drawing workers (cores 1, 2), I/O worker (core 0), audio thread |
 | Files | ux0:data/vitaplugtv/{roms,drivers,saves,config,artwork,logs} |
 | Language | system language (French / English), or forced in Settings |
+| Network | `net_update.c`: libcurl + OpenSSL (HTTPS only, Mozilla CA list in `app0:assets/cacert.pem`), used only by the update check (`api.github.com`) and the release download |
+| Updates | `frontend/update.c` (window, worker thread with a 256 KiB stack), `update_release.c` (release JSON, unit-tested); `net_update.c` checks the SHA-256, unpacks the VPK to `ux0:data/pkg`, builds `head.bin` and installs the helper app `VPTVUPDAT` (`updater/main.c`, `promote.c`: ScePromoterUtil); the helper installs the new version and starts VitaPlugTV, which removes it (`plat_update_cleanup`) |
 
 ## 4. Tools and tests
 

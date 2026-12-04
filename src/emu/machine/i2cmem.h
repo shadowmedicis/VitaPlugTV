@@ -4,7 +4,7 @@
 
     I2C serial EEPROM (24Cxx) - C port for VitaPlugTV of MAME
     src/devices/machine/i2cmem.cpp (bit-banged SDA/SCL state machine).
-    Only the configurations used by VitaPlugTV are exposed (24C16, 24C04).
+    Only the configurations used by VitaPlugTV are exposed (24C16, 24C08, 24C04, 24C02).
 
 *****************************************************************************/
 #ifndef VPTV_I2CMEM_H
@@ -27,6 +27,8 @@ typedef struct {
 
 void i2cmem_init_24c16(I2cMem *e);   /* contents = 0xff (nvram_default) */
 void i2cmem_init_24c04(I2cMem *e);
+void i2cmem_init_24c08(I2cMem *e);
+void i2cmem_init_24c02(I2cMem *e);
 void i2cmem_write_sda(I2cMem *e, int state);
 void i2cmem_write_scl(I2cMem *e, int state);
 int  i2cmem_read_sda(const I2cMem *e);

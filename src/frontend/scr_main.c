@@ -1,5 +1,6 @@
 /*  VitaPlugTV frontend: splash, home and about screens. GPL-3.0-or-later. */
 #include "app.h"
+#include "update.h"
 #include "drivers.h"
 #include "gamemeta.h"
 
@@ -212,6 +213,8 @@ void scr_about(App *a)
 {
 	if (a->keys & (K_BACK | K_OK))
 		app_pop(a);
+	if (a->keys & K_TRIANGLE)
+		update_check(a, 1);
 	ui_background();
 	ui_header(T("\xc3\x80 propos", "About"), NULL);
 
@@ -226,7 +229,7 @@ void scr_about(App *a)
 		"Logiciel libre sous licence GPL-3.0-or-later. Aucune ROM, aucun BIOS, aucune jaquette commerciale n'est fourni.",
 		"C\xc5\x93ur \xce\xbcnSP : port C du c\xc5\x93ur MAME (GPL-2.0+, Segher Boessenkool, Ryan Holtz, David Haywood).",
 		"P\xc3\xa9riph\xc3\xa9riques SPG2xx, vid\xc3\xa9o, audio, I2C : port C de MAME (BSD-3-Clause, Ryan Holtz, David Haywood, smf).",
-		"Lecteur zip : ReBOX (GPL-2.0+). Polices Exo 2 et JetBrains Mono (SIL OFL 1.1).",
+		"Lecteur zip : ReBOX (GPL-2.0+). Polices Exo 2 et JetBrains Mono (SIL OFL 1.1). Mises \xc3\xa0 jour : libcurl, OpenSSL, VitaShell (GPL-3.0+).",
 		"R\xc3\xa9" "f\xc3\xa9rences : MAME d2cacf08, ReBOX ad8fc757. Les noms de jeux sont des marques de leurs d\xc3\xa9tenteurs.",
 		"Compatibilit\xc3\xa9 : seul un essai r\xc3\xa9" "el fait passer un jeu au-del\xc3\xa0 de \xc2\xab identifi\xc3\xa9 \xc2\xbb.",
 	};
@@ -234,7 +237,7 @@ void scr_about(App *a)
 		"Free software, GPL-3.0-or-later. No ROM, BIOS or commercial artwork is included.",
 		"\xce\xbcnSP core: C port of MAME's core (GPL-2.0+, Segher Boessenkool, Ryan Holtz, David Haywood).",
 		"SPG2xx peripherals, video, audio, I2C: C port of MAME (BSD-3-Clause, Ryan Holtz, David Haywood, smf).",
-		"Zip reader: ReBOX (GPL-2.0+). Fonts Exo 2 and JetBrains Mono (SIL OFL 1.1).",
+		"Zip reader: ReBOX (GPL-2.0+). Fonts Exo 2 and JetBrains Mono (SIL OFL 1.1). Updates: libcurl, OpenSSL, VitaShell (GPL-3.0+).",
 		"References: MAME d2cacf08, ReBOX ad8fc757. Game names are trademarks of their owners.",
 		"Compatibility: only a real test moves a game past \"identified\".",
 	};
@@ -245,6 +248,6 @@ void scr_about(App *a)
 	char dir[300];
 	snprintf(dir, sizeof(dir), "%s : %s", T("Dumps", "Dumps"), a->lib.dir);
 	gfx_text(FONT_MONO, TS(14), 40, 452, C_MUTED, dir);
-	const Hint hints[] = { { GLYPH_CIRCLE, T("Retour", "Back") } };
-	ui_footer(hints, 1);
+	const Hint hints[] = { { GLYPH_TRIANGLE, T("Rechercher une mise \xc3\xa0 jour", "Check for updates") }, { GLYPH_CIRCLE, T("Retour", "Back") } };
+	ui_footer(hints, 2);
 }

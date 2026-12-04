@@ -14,6 +14,8 @@ third_party/ROMs/
 *.resume
 *.state
 !tests/roms/*.s
+# package header template for the updater (VitaShell, GPL-3.0): not a dump
+!assets/update/head.bin
 *.eeprom
 *.vpk
 .DS_Store

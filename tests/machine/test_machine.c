@@ -180,6 +180,25 @@ int main(int argc, char **argv)
 	}
 
 	vptv_destroy(m);
+
+	/* ---- driver options: PAL (50 Hz, 540000 cycles, PAL flag) and SPG28x (64 sprites) ---- */
+	{
+		static const char *pal_spec = "gkr:map=1m;eeprom=1;up=8000;down=4000;left=2000;right=1000;a=0800;b=0400;"
+			"c=0200;d=0100;menu=0020;p3=fffe;adc=----;center=000;pal=1;soc=28x;name=pal-test";
+		VptvMachine *p = NULL;
+		VptvConfig pc = { pal_spec, argv[1], 48000 };
+		CHECK(vptv_init(&p, &pc) == VPTV_OK, "PAL / SPG28x spec loads");
+		if (p) {
+			for (int f = 0; f < 10; f++)
+				vptv_run_frame(p);
+			VptvInfo pi;
+			vptv_get_info(p, &pi);
+			CHECK(pi.cycles_last_frame == 540000, "PAL frame: %u cycles", pi.cycles_last_frame);
+			CHECK(pi.spu_samples_last_frame >= 1405 && pi.spu_samples_last_frame <= 1407, "PAL frame: %u SPU samples (20 ms)", pi.spu_samples_last_frame);
+			CHECK(vptv_peek(p, 0x0008) == 0x600d, "test card self test on the PAL / SPG28x machine");
+			vptv_destroy(p);
+		}
+	}
 	printf("machine: %d passed, %d failed\n", passes, fails);
 	return fails ? 1 : 0;
 }

@@ -14,10 +14,15 @@ imported file.
 - **ReBOX** zip reader (GPL-2.0-or-later) — `third_party/rebox/`.
 - **Exo 2** and **JetBrains Mono** fonts (SIL Open Font License 1.1) — `assets/fonts/OFL-*.txt`.
 - Crisp text renderer and drawing helpers adapted from VitaCell (same author, GPL-3.0-or-later).
+- **VitaShell** (GPL-3.0-or-later, TheFloW): package installer calls, updater design and the package
+  header template `assets/update/head.bin` — `src/platform/vita/promote.c`, `net_update.c`, `updater/`.
+- **MAME** eepromser / eeprom (BSD-3-Clause, Aaron Giles) — `src/emu/machine/eeprom93.c`.
+- **Mozilla CA certificate list** (MPL-2.0), as extracted by the curl project — `assets/cacert.pem`.
 
 ## Libraries linked into the VPK (from VitaSDK, not included here)
 - **vita2d** (MIT), **libpng** (libpng license), **zlib** (zlib license), **FreeType** (FreeType
-  License / GPL-2.0), **bzip2** (BSD-style), VitaSDK runtime libraries.
+  License / GPL-2.0), **bzip2** (BSD-style), **libcurl** (curl license, MIT-style), **OpenSSL**
+  (Apache-2.0), **zstd** (BSD), pthread-embedded (BSD), VitaSDK runtime libraries.
 
 ## Development tools (not distributed with the app)
 - **QEMU** (GPL-2.0) is built from source in `docker/perf.Dockerfile` for the Vita cost model; its

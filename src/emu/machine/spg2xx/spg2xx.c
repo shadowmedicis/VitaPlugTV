@@ -15,7 +15,7 @@
 #include <math.h>
 #include <string.h>
 
-#define FRAME_Q16   SPG_Q16(SPG_FRAME_CYCLES)
+#define FRAME_Q16   SPG_Q16(m->frame_cycles)
 
 /* ---------------------------------------------------------------- time --- */
 
@@ -67,16 +67,17 @@ void spg_timer_stop(Spg2xx *m, int ev)
 	m->ev_mask &= ~(1u << ev);
 }
 
-/* (FRAME_Q16 * line) / SPG_LINES for every line, computed once: the Cortex-A9 has no divider and
- * this ran 262 times per frame as a library 64-bit division (Vita cost model: 2.4 % of the emulation) */
-static uint64_t s_line_off[SPG_LINES + 1];
+/* (FRAME_Q16 * line) / SPG_LINES for every line, computed once per machine: the Cortex-A9 has no
+ * divider and this ran 262 times per frame as a library 64-bit division (2.4 % of the emulation) */
+static void build_line_table(Spg2xx *m)
+{
+	for (uint32_t l = 0; l <= SPG_LINES; l++)
+		m->line_off[l] = (FRAME_Q16 * l) / SPG_LINES;
+}
 
 static uint64_t line_time(const Spg2xx *m, uint32_t line)
 {
-	if (!s_line_off[1])
-		for (uint32_t l = 0; l <= SPG_LINES; l++)
-			s_line_off[l] = (FRAME_Q16 * l) / SPG_LINES;
-	return m->st.frame_start + (line <= SPG_LINES ? s_line_off[line] : (FRAME_Q16 * line) / SPG_LINES);
+	return m->st.frame_start + (line <= SPG_LINES ? m->line_off[line] : (FRAME_Q16 * line) / SPG_LINES);
 }
 
 /* ---------------------------------------------------------- interrupts --- */
@@ -103,11 +104,13 @@ void spg_irq(Spg2xx *m, int line, int state)
 uint16_t spg2xx_read(Spg2xx *m, uint32_t a)
 {
 	a &= 0x3fffff;
-	if (a >= 0x4000) {
+	if (a >= 0x4000) {   /* same board decode on the SPG110 (sound samples come this way: keep it first) */
 		if (m->xram && a >= m->xram_base)
 			return m->xram[a - m->xram_base];
 		return m->rom[(a & m->map_mask) & m->rom_mask];
 	}
+	if (m->soc110)
+		return spg110_read(m, a);
 	if (a < 0x2800)
 		return m->st.ram[a];
 	if (a < 0x2900)
@@ -131,6 +134,10 @@ uint16_t spg2xx_read(Spg2xx *m, uint32_t a)
 void spg2xx_write(Spg2xx *m, uint32_t a, uint16_t d)
 {
 	a &= 0x3fffff;
+	if (m->soc110) {
+		spg110_write(m, a, d);
+		return;
+	}
 	if (a >= 0x4000) {
 		if (m->xram && a >= m->xram_base) {
 			if (m->xram[a - m->xram_base] != d) {
@@ -156,6 +163,8 @@ void spg2xx_write(Spg2xx *m, uint32_t a, uint16_t d)
 
 uint16_t spg2xx_peek(const Spg2xx *m, uint32_t a)
 {
+	if (m->soc110)
+		return spg110_peek(m, a);
 	a &= 0x3fffff;
 	if (a >= 0x4000) {
 		if (m->xram && a >= m->xram_base)
@@ -275,6 +284,7 @@ static void cpu_write(void *ctx, uint32_t a, uint16_t d)
 
 void spg2xx_init(Spg2xx *m, const uint16_t *rom, uint32_t rom_words, uint32_t map_mask, const SpgBoardHooks *hooks)
 {
+	spg110_free_scratch(m);   /* a previous dump's (the struct is zeroed or initialised before) */
 	memset(m, 0, sizeof(*m));
 	m->rom = rom;
 	uint32_t p2 = 1;
@@ -293,18 +303,23 @@ void spg2xx_init(Spg2xx *m, const uint16_t *rom, uint32_t rom_words, uint32_t ma
 	m->cpu.fast_rom_end = 0x400000;
 	m->cpu.sync = cpu_sync;
 	spg_renderer_init_tables(m);
+	spg2xx_set_pal(m, 0);
+	m->sprite_max = 256;
 }
 
 void spg2xx_reset(Spg2xx *m)
 {
 	memset(&m->st, 0, sizeof(m->st));
 	memset(&m->stats, 0, sizeof(m->stats));
-	m->st.sprite_limit = 256;  /* spg24x_device: 256 sprites */
+	m->st.sprite_limit = m->sprite_max;   /* spg24x_device: 256 sprites, spg28x_device: 64 */
 	m->st.fiq_vector = 0xff;   /* spg2xx_device::device_reset */
-	m->st.pal_flag = 0;        /* NTSC */
+	m->st.pal_flag = (uint16_t)(m->pal ? 1 : 0);   /* spg2xx_device::set_pal */
 	m->in_slice = 0;
 	spg_io_reset(m);
-	spg_video_reset(m);
+	if (m->soc110)
+		spg110_video_reset(m);
+	else
+		spg_video_reset(m);
 	spg_dma_reset(m);
 	spg_audio_reset(m);
 	unsp_reset(&m->cpu);
@@ -326,6 +341,21 @@ void spg2xx_set_xram(Spg2xx *m, uint16_t *xram, uint32_t base)
 	m->cpu.fast_rom_end = xram ? base : 0x400000;
 }
 
+void spg2xx_set_sprite_max(Spg2xx *m, uint16_t n) { m->sprite_max = n; }
+
+void spg2xx_set_pal(Spg2xx *m, int pal)
+{
+	m->pal = pal != 0;
+	m->frame_cycles = pal ? SPG_CLOCK / 50u : SPG_FRAME_CYCLES;
+	build_line_table(m);
+}
+
+void spg2xx_set_soc110(Spg2xx *m)
+{
+	m->soc110 = 1;
+	/* work RAM is 0x0000-0x0fff only: the CPU accesses the rest through the bus (unsp_execute_ram1000) */
+}
+
 void spg2xx_post_load(Spg2xx *m)
 {
 	m->cpu.s = m->st.cpu;
@@ -342,11 +372,17 @@ static void scanline_event(Spg2xx *m, uint32_t line)
 	if (line == 0) {
 		/* end of vblank: screen_vblank(0) */
 		m->st.next_line = 0;
-		spg_video_vblank(m, 0);
+		if (m->soc110)
+			spg110_video_vblank(m, 0);
+		else
+			spg_video_vblank(m, 0);
 	} else if (line == SPG_SCREEN_H) {
 		/* start of vblank: the frame is complete, then screen_vblank(1) */
 		spg_video_render_upto(m, SPG_SCREEN_H - 1);
-		spg_video_vblank(m, 1);
+		if (m->soc110)
+			spg110_video_vblank(m, 1);
+		else
+			spg_video_vblank(m, 1);
 	}
 	SpgTimer *t = &m->st.timers[SPG_EV_SCANLINE];
 	t->active = 1;
@@ -374,10 +410,17 @@ static void fire(Spg2xx *m, int ev)
 
 	switch (ev) {
 	case SPG_EV_SCANLINE: scanline_event(m, param); break;
-	case SPG_EV_SCREENPOS: spg_video_screenpos(m); break;
+	case SPG_EV_SCREENPOS:
+		if (m->soc110)
+			spg110_video_screenpos(m);
+		else
+			spg_video_screenpos(m);
+		break;
 	case SPG_EV_AUDIO: spg_audio_tick(m); break;
 	default:
-		if (ev >= SPG_EV_CHIRQ0)
+		if (ev == SPG110_EV_DMA && m->soc110)
+			spg110_dma_done(m);
+		else if (ev >= SPG_EV_CHIRQ0)
 			spg_audio_chirq(m, ev - SPG_EV_CHIRQ0);
 		else
 			spg_io_event(m, ev);
@@ -415,7 +458,10 @@ void spg2xx_run_frame(Spg2xx *m)
 				m->slice_cycles = run;
 				m->in_slice = 1;
 				audio_sync_point(m);
-				unsp_execute(&m->cpu, (int)run);
+				if (m->soc110)
+					unsp_execute_ram1000(&m->cpu, (int)run);
+				else
+					unsp_execute(&m->cpu, (int)run);
 				m->in_slice = 0;
 				m->cpu.sync_icount = INT32_MIN;
 				cycles += m->slice_cycles;

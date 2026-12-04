@@ -19,7 +19,7 @@ project(VitaPlugTV C)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
-set(VPTV_VERSION "1.0.0")
+set(VPTV_VERSION "1.2.0")
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
 # ---------------------------------------------------------------- core
@@ -28,12 +28,15 @@ find_package(Python3 COMPONENTS Interpreter REQUIRED)
 set(VPTV_CORE_SOURCES
   src/emu/api/vptv.c
   src/emu/cpu/unsp/unsp.c
+  src/emu/cpu/unsp/unsp_ram1000.c
   src/emu/machine/spg2xx/spg2xx.c
   src/emu/machine/spg2xx/spg2xx_io.c
   src/emu/machine/i2cmem.c
+  src/emu/machine/eeprom93.c
   src/emu/machine/spg243/jakks_gkr.c
   src/emu/video/spg2xx_video.c
   src/emu/video/spg_renderer.c
+  src/emu/video/spg110_video.c
   src/emu/audio/spg2xx_audio.c
   src/emu/machine/spg2xx/spg2xx_sysdma.c
   third_party/rebox/zip.c
@@ -66,7 +69,13 @@ add_custom_command(
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/unsp_asm/unsp_asm.py ${CMAKE_SOURCE_DIR}/tests/roms/hwtest.s ${VPTV_HWTEST} 0x20000
   DEPENDS ${CMAKE_SOURCE_DIR}/tests/roms/hwtest.s ${CMAKE_SOURCE_DIR}/tools/unsp_asm/unsp_asm.py
   COMMENT "Assembling the u'nSP hardware test")
-add_custom_target(testcard ALL DEPENDS ${VPTV_TESTCARD} ${VPTV_HWTEST})
+set(VPTV_SPG110TEST ${CMAKE_BINARY_DIR}/spg110test.bin)
+add_custom_command(
+  OUTPUT ${VPTV_SPG110TEST}
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/unsp_asm/unsp_asm.py ${CMAKE_SOURCE_DIR}/tests/roms/spg110test.s ${VPTV_SPG110TEST} 0x20000
+  DEPENDS ${CMAKE_SOURCE_DIR}/tests/roms/spg110test.s ${CMAKE_SOURCE_DIR}/tools/unsp_asm/unsp_asm.py
+  COMMENT "Assembling the SPG110 test")
+add_custom_target(testcard ALL DEPENDS ${VPTV_TESTCARD} ${VPTV_HWTEST} ${VPTV_SPG110TEST})
 
 if(VPTV_TARGET STREQUAL "desktop")
   enable_testing()
@@ -103,10 +112,25 @@ if(VPTV_TARGET STREQUAL "desktop")
   add_dependencies(test_async testcard)
   add_test(NAME async_render_testcard COMMAND test_async ${VPTV_TESTCARD} jakks_gkr_mv_i2c 400)
   add_test(NAME async_render_hwtest COMMAND test_async ${VPTV_HWTEST} jakks_gkr_mv_i2c 400)
+  add_test(NAME async_render_spg110 COMMAND test_async ${VPTV_SPG110TEST} "gkr:soc=110;map=4m;pa=plain;p3=0;name=spg110" 400)
+
+  add_executable(test_spg110 tests/machine/test_spg110.c tests/desktop/png.c)
+  target_link_libraries(test_spg110 vptv_core)
+  target_compile_options(test_spg110 PRIVATE ${VPTV_WARN})
+  add_dependencies(test_spg110 testcard)
+  add_test(NAME machine_spg110 COMMAND test_spg110 ${VPTV_SPG110TEST} ${CMAKE_SOURCE_DIR}/tests/golden/spg110test.txt ${CMAKE_BINARY_DIR}/spg110-frame.png)
 
   add_executable(test_i2cmem tests/machine/test_i2cmem.c src/emu/machine/i2cmem.c)
   target_compile_options(test_i2cmem PRIVATE ${VPTV_WARN})
   add_test(NAME machine_i2c_eeprom COMMAND test_i2cmem)
+
+  add_executable(test_eeprom93 tests/machine/test_eeprom93.c src/emu/machine/eeprom93.c)
+  target_compile_options(test_eeprom93 PRIVATE ${VPTV_WARN})
+  add_test(NAME machine_93c66_eeprom COMMAND test_eeprom93)
+
+  add_executable(test_update_release tests/frontend/test_update_release.c src/frontend/update_release.c)
+  target_compile_options(test_update_release PRIVATE ${VPTV_WARN})
+  add_test(NAME frontend_update_release COMMAND test_update_release)
 
   # Optional: a user dump for a smoke run (never committed). cmake -DVPTV_USER_ROM=/path/jak_spdm.zip
   set(VPTV_USER_ROM "" CACHE FILEPATH "optional user dump for the smoke test")

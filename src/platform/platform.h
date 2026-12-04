@@ -121,6 +121,7 @@ int  plat_screenshot(const char *bmp_path);             /* displayed frame as BM
 /* A thread on another CPU core that runs fn(arg) each time it is kicked (one job at a time). */
 typedef struct PlatWorker PlatWorker;
 PlatWorker *plat_worker_start(const char *name, int core, void (*fn)(void *arg), void *arg);   /* core 0, 1 or 2 */
+PlatWorker *plat_worker_start_stack(const char *name, int core, int stack, void (*fn)(void *arg), void *arg);   /* stack bytes (default 64 KiB) */
 void plat_worker_kick(PlatWorker *w);     /* the worker must be idle */
 int  plat_worker_busy(const PlatWorker *w);
 void plat_worker_wait(PlatWorker *w);     /* until idle */
@@ -146,6 +147,30 @@ enum { LOG_ERROR = 0, LOG_INFO = 1, LOG_DEBUG = 2 };
 void plat_log_open(const char *path);
 void plat_log_level(int level);
 void plat_log(int level, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+/* ---------------------------------------------------- network, update --- */
+/* A long operation run by a worker thread: progress for the UI, cancel from the UI, error text. */
+typedef struct {
+	volatile uint64_t done, total;   /* bytes (download, unpacking) */
+	volatile int cancel;             /* set by the UI: the operation stops and fails */
+	char error[160];                 /* filled when it fails */
+} PlatJob;
+int  plat_net_connected(void);       /* Wi-Fi up (no request is made) */
+/* HTTPS GET with redirects (GitHub). path: saved to that file; else *out = malloc'ed body,
+ * NUL-terminated, *size its length. user_agent: product name only (no personal data).
+ * 0 = ok, -1 = failed (job->error), -2 = HTTP status not 200 (job->error). */
+int  plat_net_get(const char *url, const char *user_agent, const char *path, void **out, size_t *size, PlatJob *job);
+/* app update through the console's package installer:
+ *   prepare  checks the SHA-256 of the downloaded VPK (64 hex digits), unpacks it for the installer,
+ *            checks it is this app (title id) and installs the small updater app;
+ *   finish   quits and hands over to the updater app, which installs the package and starts the
+ *            app again (does not return when it succeeds);
+ *   cleanup  at start: removes the updater app and what a previous update left. Returns 1 when the
+ *            app was just updated (*error filled when the last update failed instead). */
+int  plat_update_supported(void);
+int  plat_update_prepare(const char *vpk_path, const char *sha256_hex, PlatJob *job);
+int  plat_update_finish(PlatJob *job);
+int  plat_update_cleanup(char *error, size_t error_size);
 
 /* ------------------------------------------------------- text input --- */
 /* System keyboard (IME dialog). begin() opens it; poll() returns 0 while open, 1 when

@@ -24,15 +24,18 @@
 #include <stdint.h>
 #include "../spg2xx/spg2xx.h"
 #include "../i2cmem.h"
+#include "../eeprom93.h"
 
 enum { GKR_UP, GKR_DOWN, GKR_LEFT, GKR_RIGHT, GKR_A, GKR_B, GKR_C, GKR_D, GKR_MENU, GKR_E, GKR_F, GKR_NBTN };
-enum { GKR_ADC_NONE = 0, GKR_ADC_X, GKR_ADC_Y };
+enum { GKR_ADC_NONE = 0, GKR_ADC_X, GKR_ADC_Y,
+       GKR_ADC_ZERO,      /* bound to an empty input port: reads 0 */
+       GKR_ADC_PLUNGER }; /* JAKKS Classic Arcade Pinball plunger: pull 0..255 << 2 (stick down / d-pad down) */
 
 typedef struct {
 	char id[24], short_name[24];
 	char source[96];
 	uint32_t map_mask;         /* mem_map_1m: 0x0fffff, mem_map_2m: 0x1fffff, mem_map_4m: 0x3fffff */
-	int i2c;                   /* EEPROM on port C: 0 none, 1 = I2C_24C16 (GKR), 4 = I2C_24C04 (spg2xx_jakks.cpp) */
+	int i2c;                   /* I2C EEPROM: 0 none, 1 = 24C16 (GKR), 4 = 24C04 (spg2xx_jakks.cpp), 8 = 24C08, 2 = 24C02 */
 	uint16_t btn[GKR_NBTN];    /* P1 bit of each control (0 = not wired) */
 	uint16_t p3;               /* P3 value with nothing pressed (bit 0 replaced by SDA when i2c) */
 	uint8_t adc[4];            /* GKR_ADC_* per ADC channel */
@@ -43,18 +46,29 @@ typedef struct {
 	uint16_t p1_low;           /* "low=": controls wired active low (pressed clears the bit) */
 	uint16_t p2;               /* "p2=": port B (P2) value */
 	uint32_t xram_base;        /* "xram=": battery-backed RAM from this word address to 0x3fffff (0 = none) */
+	uint16_t soc;              /* "soc=110": SunPlus SPG110 (MAME spg110.cpp), "soc=28x": SPG28x (64 sprites); 0 = SPG24x */
+	uint8_t btn_port;          /* "port=b": the controls are on port B (P2) instead of port A (P1) */
+	uint8_t pal;               /* "pal=1": 50 Hz PAL unit (MAME spg2xx_pal / set_pal(true)) */
+	char i2c_port;             /* "i2c=a" / "i2c=b": I2C SDA (bit 0) / SCL (bit 1) on that port; 0 = port C */
+	uint16_t menu_p3;          /* "m3=": the menu button is this bit of port C (active low when set in p3) */
+	uint8_t e93;               /* "eeprom=66": 93C66 on port A (CS bit 0, CLK 1, DI 2, DO 3), MAME hasbro_93lc66 */
 } GkrProfile;
 
 typedef struct {
 	uint16_t p1;              /* IPT state of port "P1" (active high) */
 	uint16_t joy[2];          /* stick 0..0x0fff */
 	uint16_t porta_key_mode;  /* m_porta_key_mode */
-	uint16_t dpad;            /* logical directions, drive the ADC when the layout has no digital stick */
-	I2cMem eeprom;
+	uint16_t dpad;            /* logical directions (drive the ADC when the layout has no digital stick) and MENU (m3=) */
+	uint16_t plunger;         /* d-pad plunger pull 0..255 (fills what was padding: same layout as before) */
+	union {                   /* one board EEPROM: the 93C66 fits in the I2C one (same state size) */
+		I2cMem eeprom;
+		Eeprom93 e93;
+	};
 } GkrState;
 
 typedef struct {
 	const GkrProfile *profile;
+	const Spg2xx *spg;        /* time source of the 93C66 (set by the machine) */
 	GkrState st;
 } JakksGkr;
 

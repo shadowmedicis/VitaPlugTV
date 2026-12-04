@@ -1,54 +1,54 @@
-[  0.191] INFO VitaPlugTV 1.0.0 by shadowmedicis, core 0.1.0-dev, ARM 444 / bus 222 / GPU 222 MHz (stock clocks, never changed)
-[  0.422] INFO audio: 48000 Hz, grain 256, ring 8192
-[  0.580] INFO core 0.1.0-dev: 4 machine profiles
-[  0.940] INFO driver app0:drivers/jakks_gkr.ini: 23 set(s), 0 invalid
-[  0.946] INFO driver app0:drivers/jakks.ini: 36 set(s), 0 invalid
-[  0.949] INFO driver app0:drivers/spg2xx_other.ini: 13 set(s), 0 invalid
-[  0.951] INFO driver app0:drivers/spg110.ini: 18 set(s), 0 invalid
-[  0.961] INFO library: 0 dumps in ux0:data/vitaplugtv_autotest/roms, 90 drivers known, 0 artwork files, scan 7 ms
-[  6.145] INFO info pack ux0:data/vptv_import_test/vptv_drvtest -> ux0:data/vitaplugtv_autotest/artwork/vptv_drvtest
-[  6.485] INFO driver app0:drivers/jakks_gkr.ini: 23 set(s), 0 invalid
-[  6.490] INFO driver app0:drivers/jakks.ini: 36 set(s), 0 invalid
-[  6.492] INFO driver app0:drivers/spg2xx_other.ini: 13 set(s), 0 invalid
-[  6.493] INFO driver app0:drivers/spg110.ini: 18 set(s), 0 invalid
-[  6.494] INFO driver ux0:data/vitaplugtv_autotest/drivers/test_driver.ini: 1 set(s), 0 invalid
-[  6.497] INFO library: 0 dumps in ux0:data/vitaplugtv_autotest/roms, 91 drivers known, 1 artwork files, scan 0 ms
-[  6.497] INFO driver installed: ux0:data/vitaplugtv_autotest/drivers/test_driver.ini (1 sets)
-[  7.588] INFO library: my_game.bin size 262144 crc 38a253ae -> vptv_drvtest (vptv_drvtest)
-[  7.590] INFO library: 1 dumps in ux0:data/vitaplugtv_autotest/roms, 91 drivers known, 1 artwork files, scan 9 ms
-[  7.591] INFO imported ux0:data/vptv_import_test/my_game.bin -> ux0:data/vitaplugtv_autotest/roms/my_game.bin crc 38a253ae: Identified
-[  7.599] INFO info pack vptv_drvtest: Driver Test Game
-[ 10.992] INFO launch vptv_drvtest (ux0:data/vitaplugtv_autotest/roms/my_game.bin) machine gkr:map=1m;eeprom=1;up=8000;down=4000;left=2000;right=1000;a=0800;b=0400;c=0200;d=0100;menu=0020;p3=fffe;adc=----;center=000;name=spg24x-mv_i2c
-[ 11.035] INFO worker vptv_render1 started on core 1
-[ 11.065] INFO worker vptv_render2 started on core 2
-[ 11.066] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
-[ 11.067] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
-[ 13.242] INFO worker vptv_io started on core 0
-[ 13.513] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.state
-[ 14.812] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.resume
-[ 14.814] INFO nvram saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.eeprom
-[ 14.814] INFO stop after 101 frames, 47.5 fps, frame 21.22 ms (p99 31.52), emu 20.74 ms
-[ 16.012] INFO launch vptv_drvtest (ux0:data/vitaplugtv_autotest/roms/my_game.bin) machine gkr:map=1m;eeprom=1;up=8000;down=4000;left=2000;right=1000;a=0800;b=0400;c=0200;d=0100;menu=0020;p3=fffe;adc=----;center=000;name=spg24x-mv_i2c
-[ 16.018] INFO nvram loaded from ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.eeprom
-[ 16.020] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
-[ 16.021] INFO state loaded from ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.resume
-[ 16.022] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
-[ 16.410] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.resume
-[ 16.411] INFO nvram saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.eeprom
-[ 16.411] INFO stop after 107 frames, 0.0 fps, frame 20.53 ms (p99 23.27), emu 20.79 ms
-[ 17.012] INFO library: my_game.bin size 262144 crc 38a253ae -> vptv_drvtest (vptv_drvtest)
-[ 17.012] INFO library: 1 dumps in ux0:data/vitaplugtv_autotest/roms, 91 drivers known, 1 artwork files, scan 3 ms
-[ 17.027] INFO info pack vptv_drvtest: Driver Test Game
-[ 22.826] INFO launch vptv_testcard (app0:assets/testcard.bin) machine jakks_gkr_mv_i2c
-[ 22.833] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
-[ 22.834] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
-[ 28.723] INFO capture ux0:data/vitaplugtv_autotest/artwork/vptv_testcard/title.png written
-[ 31.728] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_testcard.resume
-[ 31.728] INFO stop after 397 frames, 51.5 fps, frame 19.50 ms (p99 20.29), emu 18.86 ms
-[ 33.295] INFO launch vptv_hwtest (app0:assets/hwtest.bin) machine jakks_gkr_mv_i2c
-[ 33.303] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
-[ 33.304] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
-[ 36.040] INFO START+SELECT: back to the home screen
-[ 36.041] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_hwtest.resume
-[ 36.042] INFO nvram saved to ux0:data/vitaplugtv_autotest/saves/vptv_hwtest.eeprom
-[ 36.042] INFO stop after 128 frames, 46.5 fps, frame 21.29 ms (p99 27.78), emu 20.69 ms
+[  0.209] INFO VitaPlugTV 1.2.0 by shadowmedicis, core 0.1.0-dev, ARM 444 / bus 222 / GPU 222 MHz (stock clocks, never changed)
+[  0.592] INFO audio: 48000 Hz, grain 256, ring 8192
+[  0.749] INFO core 0.1.0-dev: 4 machine profiles
+[  1.108] INFO driver app0:drivers/jakks_gkr.ini: 23 set(s), 0 invalid
+[  1.114] INFO driver app0:drivers/jakks.ini: 37 set(s), 0 invalid
+[  1.119] INFO driver app0:drivers/spg2xx_other.ini: 29 set(s), 0 invalid
+[  1.123] INFO driver app0:drivers/spg110.ini: 20 set(s), 0 invalid
+[  1.134] INFO library: 0 dumps in ux0:data/vitaplugtv_autotest/roms, 109 drivers known, 0 artwork files, scan 7 ms
+[  6.327] INFO info pack ux0:data/vptv_import_test/vptv_drvtest -> ux0:data/vitaplugtv_autotest/artwork/vptv_drvtest
+[  6.667] INFO driver app0:drivers/jakks_gkr.ini: 23 set(s), 0 invalid
+[  6.671] INFO driver app0:drivers/jakks.ini: 37 set(s), 0 invalid
+[  6.675] INFO driver app0:drivers/spg2xx_other.ini: 29 set(s), 0 invalid
+[  6.677] INFO driver app0:drivers/spg110.ini: 20 set(s), 0 invalid
+[  6.677] INFO driver ux0:data/vitaplugtv_autotest/drivers/test_driver.ini: 1 set(s), 0 invalid
+[  6.682] INFO library: 0 dumps in ux0:data/vitaplugtv_autotest/roms, 110 drivers known, 1 artwork files, scan 0 ms
+[  6.682] INFO driver installed: ux0:data/vitaplugtv_autotest/drivers/test_driver.ini (1 sets)
+[  7.769] INFO library: my_game.bin size 262144 crc 38a253ae -> vptv_drvtest (vptv_drvtest)
+[  7.770] INFO library: 1 dumps in ux0:data/vitaplugtv_autotest/roms, 110 drivers known, 1 artwork files, scan 6 ms
+[  7.770] INFO imported ux0:data/vptv_import_test/my_game.bin -> ux0:data/vitaplugtv_autotest/roms/my_game.bin crc 38a253ae: Identified
+[  7.781] INFO info pack vptv_drvtest: Driver Test Game
+[ 11.164] INFO launch vptv_drvtest (ux0:data/vitaplugtv_autotest/roms/my_game.bin) machine gkr:map=1m;eeprom=1;up=8000;down=4000;left=2000;right=1000;a=0800;b=0400;c=0200;d=0100;menu=0020;p3=fffe;adc=----;center=000;name=spg24x-mv_i2c
+[ 11.207] INFO worker vptv_render1 started on core 1
+[ 11.233] INFO worker vptv_render2 started on core 2
+[ 11.234] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
+[ 11.235] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
+[ 13.327] INFO worker vptv_io started on core 0
+[ 13.596] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.state
+[ 14.898] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.resume
+[ 14.899] INFO nvram saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.eeprom
+[ 14.899] INFO stop after 101 frames, 49.4 fps, frame 20.49 ms (p99 32.42), emu 19.99 ms
+[ 16.098] INFO launch vptv_drvtest (ux0:data/vitaplugtv_autotest/roms/my_game.bin) machine gkr:map=1m;eeprom=1;up=8000;down=4000;left=2000;right=1000;a=0800;b=0400;c=0200;d=0100;menu=0020;p3=fffe;adc=----;center=000;name=spg24x-mv_i2c
+[ 16.105] INFO nvram loaded from ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.eeprom
+[ 16.106] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
+[ 16.108] INFO state loaded from ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.resume
+[ 16.109] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
+[ 16.498] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.resume
+[ 16.499] INFO nvram saved to ux0:data/vitaplugtv_autotest/saves/vptv_drvtest.eeprom
+[ 16.499] INFO stop after 107 frames, 0.0 fps, frame 20.23 ms (p99 22.35), emu 20.39 ms
+[ 17.101] INFO library: my_game.bin size 262144 crc 38a253ae -> vptv_drvtest (vptv_drvtest)
+[ 17.101] INFO library: 1 dumps in ux0:data/vitaplugtv_autotest/roms, 110 drivers known, 1 artwork files, scan 3 ms
+[ 17.115] INFO info pack vptv_drvtest: Driver Test Game
+[ 22.912] INFO launch vptv_testcard (app0:assets/testcard.bin) machine jakks_gkr_mv_i2c
+[ 22.917] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
+[ 22.917] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
+[ 28.600] INFO capture ux0:data/vitaplugtv_autotest/artwork/vptv_testcard/title.png queued
+[ 31.546] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_testcard.resume
+[ 31.546] INFO stop after 397 frames, 53.0 fps, frame 18.82 ms (p99 20.73), emu 18.42 ms
+[ 33.113] INFO launch vptv_hwtest (app0:assets/hwtest.bin) machine jakks_gkr_mv_i2c
+[ 33.119] INFO drawing on 2 core(s) besides the emulation (asynchronous, bit-identical)
+[ 33.120] INFO play: frameskip Auto, ARM 444 / bus 222 / GPU 222 MHz
+[ 35.778] INFO START+SELECT: back to the home screen
+[ 35.779] INFO state saved to ux0:data/vitaplugtv_autotest/saves/vptv_hwtest.resume
+[ 35.780] INFO nvram saved to ux0:data/vitaplugtv_autotest/saves/vptv_hwtest.eeprom
+[ 35.780] INFO stop after 128 frames, 48.4 fps, frame 20.66 ms (p99 35.03), emu 20.07 ms

@@ -44,8 +44,10 @@ static void finish(Driver *d)
 	const int unsupported = !strncmp(d->machine, "unsupported:", 12);
 	if (unsupported)
 		snprintf(d->hw, sizeof(d->hw), "SunPlus %s", d->machine + 12);   /* the sheet adds "not emulated yet" */
-	else
-		snprintf(d->hw, sizeof(d->hw), "%s", vptv_machine_describe(d->machine, &md) == 0 ? "SunPlus SPG24x (driver)" : "?");
+	const int spg110 = !unsupported && strstr(d->machine, "soc=110") != NULL;
+	if (!unsupported)
+		snprintf(d->hw, sizeof(d->hw), "%s", vptv_machine_describe(d->machine, &md) != 0 ? "?"
+			: spg110 ? "SunPlus SPG110 (driver)" : "SunPlus SPG24x (driver)");
 	uint32_t h = 0;
 	for (const char *p = d->set; *p; p++) h = h * 31 + (unsigned char)*p;
 	GameDbEntry *e = &d->e;
@@ -58,7 +60,7 @@ static void finish(Driver *d)
 	e->maker = d->maker;
 	e->year = d->year;
 	e->hardware = d->hw;
-	e->short_hw = unsupported ? d->machine + 12 : "SPG24x";
+	e->short_hw = unsupported ? d->machine + 12 : spg110 ? "SPG110" : "SPG24x";
 	e->mono = d->mono;
 	e->cover_bg = HEX(s_cover[h % 6]);
 	e->cover_fg = HEX(0xFFFFFF);

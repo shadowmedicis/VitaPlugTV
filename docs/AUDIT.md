@@ -20,7 +20,8 @@ Pinned sources: MAME `d2cacf0864f4687298864d91eefa7eeb76ce477e`, ReBOX `ad8fc757
 | machine/spg2xx_video.cpp, spg_renderer.cpp | src/emu/video/ | BSD-3 | per-scanline renderer |
 | machine/spg2xx_audio.cpp, sound/imaadpcm.cpp | src/emu/audio/ | BSD-3 | one sample per 70312.5 Hz tick |
 | machine/spg2xx_sysdma.cpp | spg2xx_sysdma.c | BSD-3 | |
-| machine/i2cmem.cpp | src/emu/machine/i2cmem.c | BSD-3 | 24C16 (GKR) and 24C04 (spg2xx_jakks.cpp) |
+| machine/i2cmem.cpp | src/emu/machine/i2cmem.c | BSD-3 | 24C16 (GKR), 24C04 (spg2xx_jakks.cpp), 24C08 / 24C02 (spg2xx.cpp) |
+| machine/eepromser.cpp, eeprom.cpp (master 64479efb) | src/emu/machine/eeprom93.c | BSD-3 | 93C66 (Hasbro boards in spg2xx.cpp) |
 | tvgames/spg2xx_jakks_gkr.cpp, spg2xx_jakks.cpp, spg2xx.cpp | src/emu/machine/spg243/jakks_gkr.c | BSD-3 | Game-Key cartridge slot not emulated; generic SPG24x boards via `pa=plain;p1;low;p2` |
 
 ## Risks / unknowns

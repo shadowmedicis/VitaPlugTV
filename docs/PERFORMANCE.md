@@ -41,6 +41,12 @@ Emulation runs on core 0, drawing on cores 1 and 2 (33 ms each per picture at 60
 | Disney-Pixar Classics | 7.8 | 5.7 % | 19.6 |
 | Spider-Man 3 | 7.2 | 6.2 % | 18.8 |
 
+SPG110 games (1.1.0, 1800 frames): Classic Arcade Pinball 5.0 ms emulation / 20.3 ms drawing,
+Spider-Man (SPG110) 8.5 ms / 16.0 ms. MAME's SPG110 renderer walks every sprite and tile four times
+per line (38-45 ms per picture in a straight port); VitaPlugTV decodes them once per batch or line,
+lists sprites per priority and reads on-screen tile rows straight from ROM, with the same pixels
+(frame-by-frame comparison against the straight port).
+
 Frames over budget are the games' heavy frames (game logic every other frame, level loads); the
 62 ms sound queue absorbs them, so the speed stays right and the sound continuous.
 
@@ -52,6 +58,7 @@ Frames over budget are the games' heavy frames (game logic every other frame, le
 | Algorithms before micro-optimisation | idle-loop skipping, lazy audio, sprite lists per batch, active-timer mask |
 | ARM vs Thumb-2 | measured: ARM has 2.5 % more instructions but 4-8 % fewer memory accesses; core built in ARM, `-DVPTV_CORE_THUMB=ON` for an on-console A/B |
 | `-O2`/`-O3`/`-Os`, LTO, unrolling | measured: `-O3` kept; `-Os` +17 %; LTO +2 % instructions, +24 % memory accesses (not used) |
+| Specialised copies of hot loops | the interpreter is compiled per work-RAM size (constant limit), the SPU sample path per SoC: 1.1.0 is 2.3 % faster than 1.0.0 on Star Wars (7.75 vs 7.93 ms) |
 | Data locality, no allocation per frame | fixed arrays, preallocated queues; diagnostics show 0 allocations per frame |
 | Avoid software division (no hardware divider on A9) | 64-bit divisions removed from the scanline path |
 | Fewer memory round trips | flags computed in a register, instruction counter in a register |
